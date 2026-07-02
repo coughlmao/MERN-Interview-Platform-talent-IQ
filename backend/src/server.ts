@@ -11,6 +11,7 @@ import connectDB from "./lib/db.js";
 import { inngest, functions } from "./lib/inngest.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
+import executionRoutes from "./routes/executionRoutes.js";
 
 const app = express();
 const PORT = Number(ENV.PORT ?? 3000);
@@ -41,6 +42,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/chats", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
+app.use("/api/execute", executionRoutes);
 
 // make app ready for deployment
 if (ENV.NODE_ENV === "production") {
