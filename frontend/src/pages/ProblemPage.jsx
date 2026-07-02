@@ -9,7 +9,7 @@ import Navbar from "../components/Navbar.jsx";
 import ProblemDescription from "../components/ProblemDescription.jsx";
 import CodeEditorPanel from "../components/CodeEditorPanel.jsx";
 import OutputPanel from "../components/OutputPanel.jsx";
-import { executeCode } from "../lib/piston.js";
+import { executeCode } from "../lib/executionService.js";
 
 const ProblemPage = () => {
   const { id } = useParams();
@@ -18,7 +18,7 @@ const ProblemPage = () => {
   const [currentProblemId, setCurrentProblemId] = useState("two-sum");
   const [selectedLanguage, setselectedLanguage] = useState("javascript");
   const [code, setCode] = useState(
-    PROBLEMS[currentProblemId].starterCode.javascript
+    PROBLEMS[currentProblemId].starterCode.javascript,
   );
   const [output, setOutput] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -60,6 +60,8 @@ const ProblemPage = () => {
   };
 
   const normalizeOutput = (output) => {
+    if (typeof output !== "string") return "";
+
     // normalize output for comparison (trim whitespace, handle different spacing)
     return output
       .trim()
@@ -71,7 +73,7 @@ const ProblemPage = () => {
           .replace(/\[\s+/g, "[")
           .replace(/\s+\]/g, "]")
           // normalize spaces around commas to single space after comma
-          .replace(/\s*,\s*/g, ",")
+          .replace(/\s*,\s*/g, ","),
       )
       .filter((line) => line.length > 0)
       .join("\n");

@@ -11,7 +11,7 @@ import {
   useSessionById,
 } from "../hooks/useSessions.js";
 import { PROBLEMS } from "../data/problems.js";
-import { executeCode } from "../lib/piston.js";
+import { executeCode } from "../lib/executionService.js";
 import Navbar from "../components/Navbar.jsx";
 import { getDifficultyBadgeClass } from "../lib/utils.js";
 import CodeEditorPanel from "../components/CodeEditorPanel.jsx";
@@ -49,7 +49,7 @@ const SessionPage = () => {
 
   const [selectedLanguage, setSelectedLanguage] = useState("javascript");
   const [code, setCode] = useState(
-    problemData?.starterCode?.[selectedLanguage] || ""
+    problemData?.starterCode?.[selectedLanguage] || "",
   );
 
   // auto-join session if user is not already a participant and not the host
@@ -97,7 +97,7 @@ const SessionPage = () => {
   const handleEndSession = () => {
     if (
       confirm(
-        "Are you sure you want to end this session? All participants will be notified."
+        "Are you sure you want to end this session? All participants will be notified.",
       )
     ) {
       // this will navigate the HOST to dashboard
@@ -140,7 +140,7 @@ const SessionPage = () => {
                       <div className="flex items-center gap-3">
                         <span
                           className={`badge badge-lg ${getDifficultyBadgeClass(
-                            session?.difficulty
+                            session?.difficulty,
                           )}`}
                         >
                           {session?.difficulty.slice(0, 1).toUpperCase() +
