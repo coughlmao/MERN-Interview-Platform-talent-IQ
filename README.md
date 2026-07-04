@@ -2,9 +2,8 @@
 
 A full-stack interview platform that enables developers to conduct live coding interviews with real-time video calling, chat, and an in-browser code editor.
 
-Built with the MERN stack, Stream Video/Chat, Clerk Authentication, and a custom multi-language code execution service.
+Built with React, Node.js, Express, MongoDB, TypeScript, Clerk, Stream Video/Chat, and a custom execution engine.
 
----
 
 ## Features
 
@@ -13,12 +12,11 @@ Built with the MERN stack, Stream Video/Chat, Clerk Authentication, and a custom
 - Real-time video calling using Stream Video
 - Real-time chat using Stream Chat
 - Monaco Editor with syntax highlighting
-- Execute Python, JavaScript, and Java code inside isolated temporary workspaces
+- Execute Python and JavaScript code inside isolated temporary workspaces
 - Active and recent interview sessions
 - Session lifecycle management
 - Responsive UI built with Tailwind CSS & DaisyUI
 
----
 
 ## Tech Stack
 
@@ -55,15 +53,18 @@ A custom execution service supporting:
 
 - Python
 - JavaScript
-- Java
+- Java ⚠️ (architecture implemented; disabled in the hosted deployment because the standard Render Node runtime does not include a JDK)
 
 Each execution:
 
 - creates an isolated temporary workspace
-- executes with configurable timeouts
-- cleans up automatically after completion
+- runs inside its own process
+- supports stdin input
+- enforces configurable execution timeouts
+- cleans up temporary files automatically after execution
 
----
+The execution service was designed to be extensible so additional language runners can be added with minimal changes.
+
 
 ## Project Structure
 
@@ -73,13 +74,14 @@ Each execution:
 │   ├── src
 │   │   ├── controllers
 │   │   ├── errors
+│   │   ├── execution
 │   │   ├── lib
 │   │   ├── middlewares
 │   │   ├── models
 │   │   ├── routes
-│   │   ├── services
 │   │   ├── types
 │   │   ├── utils
+│   │   ├── app.ts
 │   │   └── server.ts
 │   └── package.json
 │
@@ -87,18 +89,20 @@ Each execution:
 │   ├── src
 │   │   ├── api
 │   │   ├── components
+│   │   ├── data
 │   │   ├── hooks
 │   │   ├── lib
 │   │   ├── pages
-│   │   └── main.tsx
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
 │   └── package.json
 │
 └── package.json
 ```
 
----
-
 # Local Setup
+
 
 ## Prerequisites
 
@@ -108,7 +112,6 @@ Each execution:
 - Clerk Application
 - Stream Application
 
----
 
 ## Installation
 
@@ -125,7 +128,6 @@ Install dependencies.
 npm install
 ```
 
----
 
 ## Environment Variables
 
@@ -172,7 +174,6 @@ VITE_CLERK_PUBLISHABLE_KEY=
 VITE_STREAM_API_KEY=
 ```
 
----
 
 ## Running the Application
 
@@ -190,7 +191,6 @@ Frontend
 npm run dev --workspace frontend
 ```
 
----
 
 ## Available API Endpoints
 
@@ -256,9 +256,7 @@ Supported languages:
 
 - Python
 - JavaScript
-- Java
 
----
 
 ## Deployment
 
@@ -276,7 +274,6 @@ npm run build
 npm start
 ```
 
----
 
 ## Environment Variables (Production)
 
@@ -300,7 +297,18 @@ INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
 ```
 
----
+
+## Code Execution Notes
+
+The execution engine is intentionally lightweight and designed for demonstration purposes.
+
+Current deployment supports:
+
+- JavaScript
+- Python
+
+Although the architecture is extensible, Java execution requires a Java Development Kit (JDK), which is not available on Render's standard Node.js runtime. Additional languages can be enabled in environments where the required compilers or interpreters are installed.
+
 
 ## Development Practices
 
@@ -314,7 +322,6 @@ The backend uses:
 - Environment variable validation
 - Modular execution service architecture
 
----
 
 ## Future Improvements
 
@@ -325,7 +332,6 @@ The backend uses:
 - Interview analytics
 - Additional language support
 
----
 
 ## License
 
