@@ -1,172 +1,171 @@
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 
-import { chatClient, streamClient } from "../lib/stream.js";
+import AppError from "../errors/AppError.js";
+import { generateCallId } from "../lib/generateCallId.js";
+import {
+  createSessionResources,
+  deleteSessionResources,
+  joinSessionResources,
+} from "../lib/sessionStream.js";
 import SessionModel from "../models/Session.js";
+import { getAuthenticatedUser } from "../utils/getAuthenticatedUser.js";
 
-export async function createSession(req: Request, res: Response) {
-  try {
-    const { problemTitle, difficulty } = req.body;
-    const user = req.user;
-    if (!user) return res.status(401).json({ message: "Unauthorized" });
-    const userId = user._id;
-    const clerkId = user.clerkId;
+export async function createSession(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const user = getAuthenticatedUser(req);
 
-    if (!problemTitle || !difficulty)
-      return res
-        .status(400)
-        .json({ message: "Problem and difficulty are required" });
+  const { problemTitle, difficulty } = req.body;
 
-    // generate a unique callId for Stream video call
-    const callId = `session_${Date.now()}_${Math.random()
-      .toString(36)
-      .substring(7)}`;
-    // create session in DB
-    const session = await SessionModel.create({
-      problemTitle,
-      difficulty,
-      host: userId,
-      callId,
-    });
-    // create Stream video call
-    await streamClient.video.call("default", callId).getOrCreate({
-      data: {
-        created_by_id: clerkId,
-        custom: {
-          problemTitle,
-          difficulty,
-          sessionId: session._id.toString(),
-        },
-      },
-    });
-    // chat messaging
-    const channel = chatClient.channel("messaging", callId, {
-      created_by_id: clerkId,
-    });
-    await channel.watch();  // ensures existence
-    await channel.addMembers([clerkId]);
-
-    return res.status(201).json({ session });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error creating session: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
+  if (!problemTitle || !difficulty) {
+    throw new AppError(400, "Problem title and difficulty are required");
   }
+
+  const callId = generateCallId();
+
+  const session = await SessionModel.create({
+    problemTitle,
+    difficulty,
+    host: user._id,
+    callId,
+  });
+
+  await createSessionResources({
+    callId,
+    clerkId: user.clerkId,
+    sessionId: session._id.toString(),
+    problemTitle,
+    difficulty,
+  });
+
+  res.status(201).json({
+    session,
+  });
 }
 
-export async function getActiveSessions(_: Request, res: Response) {
-  try {
-    const sessions = await SessionModel.find({ status: "active" })
-      .populate("host", "name profileImage email clerkId")
-      .sort({ created_at: -1 })
-      .limit(20);
-
-    return res.status(200).json({ sessions });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error fetching active sessions: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
-}
-
-export async function getMyRecentSessions(req: Request, res: Response) {
-  try {
-    const user = req.user;
-    if (!user) return res.status(401).json({ message: "Unauthorized" });
-    const userId = user._id;
-    // get sessions where the user is either host or participant
-    const sessions = await SessionModel.find({
-      status: "completed",
-      $or: [{ host: userId }, { participant: userId }],
+export async function getActiveSessions(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  const sessions = await SessionModel.find({
+    status: "active",
+  })
+    .populate("host", "name profileImage email clerkId")
+    .sort({
+      created_at: -1,
     })
-      .sort({ created_at: -1 })
-      .limit(20);
-    return res.status(200).json({ sessions });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error fetching recent sessions: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
+    .limit(20);
+
+  res.status(200).json({
+    sessions,
+  });
 }
 
-export async function getSessionById(req: Request, res: Response) {
-  try {
-    const { id } = req.params;
-    const session = await SessionModel.findById(id)
-      .populate("host", "name email profileImage clerkId")
-      .populate("participant", "name email profileImage clerkId");
-    if (!session) return res.status(404).json({ message: "Session not found" });
-    return res.status(200).json({ session });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error fetching session by id: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
-  }
+export async function getMyRecentSessions(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const user = getAuthenticatedUser(req);
+
+  const sessions = await SessionModel.find({
+    status: "completed",
+    $or: [
+      {
+        host: user._id,
+      },
+      {
+        participant: user._id,
+      },
+    ],
+  })
+    .sort({
+      created_at: -1,
+    })
+    .limit(20);
+
+  res.status(200).json({
+    sessions,
+  });
 }
 
-export async function joinSession(req: Request, res: Response) {
-  try {
-    const { id } = req.params;
-    const user = req.user;
-    if (!user) return res.status(401).json({ message: "Unauthorized" });
-    const userId = user._id;
-    const clerkId = user.clerkId;
-    const session = await SessionModel.findById(id);
-    if (!session) return res.status(404).json({ message: "Session not found" });
-    if (session.status !== "active")
-      return res
-        .status(400)
-        .json({ message: "Cannot join a completed session" });
-    if (session.host.toString() === userId.toString())
-      return res
-        .status(400)
-        .json({ message: "Host cannot join their own session as participant" });
-    // check if session is already full -> 2 max
-    if (session.participant)
-      return res.status(409).json({ message: "Session is full" });
-    session.participant = userId;
-    await session.save();
-    const channel = chatClient.channel("messaging", session.callId);
-    await channel.addMembers([clerkId]);
-    return res.status(200).json({ session });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error in joining session: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
+export async function getSessionById(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const session = await SessionModel.findById(req.params.id)
+    .populate("host", "name email profileImage clerkId")
+    .populate("participant", "name email profileImage clerkId");
+
+  if (!session) {
+    throw new AppError(404, "Session not found");
   }
+
+  res.status(200).json({
+    session,
+  });
 }
 
-export async function endSession(req: Request, res: Response) {
-  try {
-    const { id } = req.params;
-    const user = req.user;
-    if (!user) return res.status(401).json({ message: "Unauthorized" });
-    const userId = user._id;
-    const session = await SessionModel.findById(id);
-    if (!session) return res.status(404).json({ message: "Session not found" });
+export async function joinSession(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
 
-    // check if user is the host
-    if (session.host.toString() !== userId.toString())
-      return res.status(403).json({ message: "Only host can end session" });
+  const session = await SessionModel.findById(req.params.id);
 
-    // check if session is already completed
-    if (session.status === "completed")
-      return res.status(400).json({ message: "Session is already completed" });
-
-    // delete Stream video-call
-    const call = streamClient.video.call("default", session.callId);
-    await call.delete({ hard: true });
-
-    // delete Stream chat-channel
-    const channel = chatClient.channel("messaging", session.callId);
-    session.status = "completed";
-    await session.save();
-    await channel.delete();
-    return res
-      .status(200)
-      .json({ session, message: "Session ended successfully" });
-  } catch (e) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    console.error(`Error in ending session: ${errorMessage}`);
-    return res.status(500).json({ message: "Internal Server Error" });
+  if (!session) {
+    throw new AppError(404, "Session not found");
   }
+
+  if (session.status !== "active") {
+    throw new AppError(400, "Cannot join a completed session");
+  }
+
+  if (session.host.toString() === user._id.toString()) {
+    throw new AppError(
+      400,
+      "Host cannot join their own session as participant",
+    );
+  }
+
+  if (session.participant) {
+    throw new AppError(409, "Session is full");
+  }
+
+  session.participant = user._id;
+
+  await session.save();
+
+  await joinSessionResources(session.callId, user.clerkId);
+
+  res.status(200).json({
+    session,
+  });
+}
+
+export async function endSession(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+
+  const session = await SessionModel.findById(req.params.id);
+
+  if (!session) {
+    throw new AppError(404, "Session not found");
+  }
+
+  if (session.host.toString() !== user._id.toString()) {
+    throw new AppError(403, "Only host can end session");
+  }
+
+  if (session.status === "completed") {
+    throw new AppError(400, "Session is already completed");
+  }
+
+  await deleteSessionResources(session.callId);
+
+  session.status = "completed";
+
+  await session.save();
+
+  res.status(200).json({
+    session,
+    message: "Session ended successfully",
+  });
 }
