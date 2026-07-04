@@ -50,3 +50,12 @@ export async function runJava(
     await cleanupWorkspace(dir);
   }
 }
+
+export async function runJavaInDev(): Promise<ExecuteResult> {
+  return {
+    stdout: "",
+    stderr:
+      "Java execution is temporarily disabled in the hosted version because the deployment environment does not include a Java runtime.",
+    success: false,
+  };
+}

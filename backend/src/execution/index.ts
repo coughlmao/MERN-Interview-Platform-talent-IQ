@@ -1,5 +1,5 @@
 import { runJS } from "./javascript.js";
-import { runJava } from "./java.js";
+import { runJavaInDev } from "./java.js";
 import { runPython } from "./python.js";
 
 import { EXECUTION_LIMITS } from "./constants.js";
@@ -8,7 +8,7 @@ import type { ExecuteResult, Language } from "../types/execution.js";
 const runners = {
   python: runPython,
   javascript: runJS,
-  java: runJava,
+  java: runJavaInDev,
 } satisfies Record<
   Language,
   (code: string, input?: string) => Promise<ExecuteResult>
