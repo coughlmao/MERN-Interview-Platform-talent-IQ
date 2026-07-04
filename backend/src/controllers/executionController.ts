@@ -14,7 +14,7 @@ export async function executeController(req: Request, res: Response) {
 
   return res.json({
     success: result.success,
-    output: result.stdout,  
+    output: result.stdout,
     error: result.stderr,
   });
 }

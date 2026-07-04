@@ -12,7 +12,7 @@ export async function connectDB(): Promise<void> {
   if (mongoose.connection.readyState === 1) {
     return;
   }
-  
+
   try {
     const conn = await mongoose.connect(ENV.DB_URL);
 
