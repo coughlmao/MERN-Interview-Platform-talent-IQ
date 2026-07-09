@@ -10,6 +10,7 @@ import ProblemDescription from "../components/ProblemDescription.jsx";
 import CodeEditorPanel from "../components/CodeEditorPanel.jsx";
 import OutputPanel from "../components/OutputPanel.jsx";
 import { executeCode } from "../lib/executionService.js";
+import FloatingChatbotWidget from "../components/FloatingChatbotWidget.jsx";
 
 const ProblemPage = () => {
   const { id } = useParams();
@@ -112,6 +113,13 @@ const ProblemPage = () => {
   return (
     <div className="h-screen bg-base-100 flex flex-col">
       <Navbar />
+      <FloatingChatbotWidget
+        key={currentProblemId}
+        currentProblem={currentProblem}
+        selectedLanguage={selectedLanguage}
+        currentCode={code}
+        compilerOutput={output}
+      />
       <div className="flex-1">
         <Group className="h-full" orientation="horizontal">
           {/* Left Panel - Problem Description */}

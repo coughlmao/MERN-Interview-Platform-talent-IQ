@@ -12,6 +12,7 @@ import chatRoutes from "./routes/chatRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import executionRoutes from "./routes/executionRoutes.js";
 import errorHandler from "./middlewares/errorHandler.js";
+import farmchatRoutes from "./routes/assistantRoutes.js";
 
 const app = express();
 
@@ -32,6 +33,10 @@ app.use(
 app.use(clerkMiddleware()); // adds auth field to req object: req.auth()
 
 /* ------------------------------- Routes ------------------------------- */
+app.use((req, res, next) => {
+  console.log(req.method, req.originalUrl);
+  next();
+});
 
 app.use("/api/inngest", serve({ client: inngest, functions }));
 
@@ -44,6 +49,7 @@ app.get("/health", (_req, res) => {
 app.use("/api/chats", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/execute", executionRoutes);
+app.use("/api/assist", farmchatRoutes);
 app.use(errorHandler);
 
 /* ---------------------------- Production ------------------------------ */
