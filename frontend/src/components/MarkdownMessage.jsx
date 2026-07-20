@@ -1,10 +1,10 @@
-import React from "react";
+import { useState } from "react";
+
+import { Copy } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
-import { Copy } from "lucide-react";
-import { useState } from "react";
 
 const CodeBlock = ({ children, language }) => {
   const [copied, setCopied] = useState(false);
@@ -22,24 +22,10 @@ const CodeBlock = ({ children, language }) => {
   };
 
   return (
-    <div className="relative my-3 overflow-hidden rounded-xl border border-base-300">
+    <div className="relative my-4 overflow-hidden rounded-2xl border border-base-300 bg-base-200/70 shadow-sm">
       <button
         onClick={copyCode}
-        className="
-          absolute
-          right-2
-          top-2
-          z-10
-          flex
-          items-center
-          gap-1
-          rounded-md
-          bg-base-300
-          px-2
-          py-1
-          text-xs
-          hover:bg-base-content/20
-        "
+        className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border border-base-300 bg-base-100/90 px-2.5 py-1 text-xs text-base-content/80 shadow-sm hover:bg-base-200"
       >
         <Copy size={13} />
 
@@ -52,7 +38,9 @@ const CodeBlock = ({ children, language }) => {
         customStyle={{
           margin: 0,
           padding: "1rem",
+          paddingTop: "2.4rem",
           fontSize: "0.85rem",
+          background: "transparent",
         }}
       >
         {code}
@@ -63,16 +51,7 @@ const CodeBlock = ({ children, language }) => {
 
 const MarkdownMessage = ({ content }) => {
   return (
-    <div
-      className="
-        prose
-        prose-sm
-        max-w-none
-        prose-pre:p-0
-        prose-code:text-primary
-        dark:prose-invert
-      "
-    >
+    <div className="prose prose-sm max-w-none prose-neutral dark:prose-invert prose-headings:mb-2 prose-headings:mt-4 prose-p:my-2 prose-p:leading-7 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-blockquote:border-l-2 prose-blockquote:border-primary/50 prose-blockquote:pl-4 prose-blockquote:italic prose-code:rounded prose-code:bg-base-200 prose-code:px-1 prose-code:py-0.5 prose-code:text-[0.82rem] prose-code:font-medium prose-pre:p-0 prose-pre:my-4">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -85,7 +64,7 @@ const MarkdownMessage = ({ content }) => {
 
             return (
               <code
-                className="rounded bg-base-300 px-1 py-0.5 text-sm"
+                className="rounded-md bg-base-300 px-1.5 py-0.5 text-[0.82rem] font-medium text-base-content"
                 {...props}
               >
                 {children}

@@ -4,6 +4,22 @@ import crypto from "crypto";
 import { IncomingMessage } from "http";
 
 const router: Router = express.Router();
+const flushResponse = (res: Response) => (res as Response & { flush?: () => void }).flush?.();
+
+const writeSseEvent = (res: Response, payload: string) => {
+  const normalizedPayload = payload
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => `data: ${line}`)
+    .join("\n");
+
+  res.write(`${normalizedPayload}\n\n`);
+};
+
+const looksLikeSseChunk = (chunkText: string) =>
+  /(^|\n)data:\s*/.test(chunkText) ||
+  chunkText.includes("\n\n") ||
+  chunkText.includes("event:");
 
 router.post("/ask", async (req: Request, res: Response): Promise<void> => {
   console.log("Assistant route hit");
@@ -27,12 +43,8 @@ router.post("/ask", async (req: Request, res: Response): Promise<void> => {
 
     const targetEndpoint = `${pythonPublicUrl}/api/graph/chat`;
 
-
     // Pre-warming request
-    if (
-      !req.body.chat_history ||
-      req.body.chat_history.length === 0
-    ) {
+    if (!req.body.chat_history || req.body.chat_history.length === 0) {
       axios
         .get(`${pythonPublicUrl}/health-ping`)
         .catch(() => {});
@@ -46,114 +58,96 @@ router.post("/ask", async (req: Request, res: Response): Promise<void> => {
 
 
     const timestamp = Date.now().toString();
-
     const stringifiedBody = JSON.stringify(req.body);
-
 
     const signature = crypto
       .createHmac("sha256", secretKey)
       .update(timestamp + stringifiedBody)
       .digest("hex");
 
-
-
-    /*
-      SSE headers from Express to React
-    */
-    res.setHeader(
-      "Content-Type",
-      "text/event-stream",
-    );
-
-    res.setHeader(
-      "Cache-Control",
-      "no-cache, no-transform",
-    );
-
-    res.setHeader(
-      "Connection",
-      "keep-alive",
-    );
-
-    res.setHeader(
-      "X-Accel-Buffering",
-      "no",
-    );
-
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
 
     res.flushHeaders?.();
 
-
-
-    const pythonResponse: AxiosResponse<IncomingMessage> =
-      await axios({
-        method: "POST",
-        url: targetEndpoint,
-        data: req.body,
-        responseType: "stream",
-        headers: {
-          "X-Signature": signature,
-          "X-Timestamp": timestamp,
-        },
-      });
-
-
-
-    console.log(
-      "Connected to AI stream",
-    );
-
-
-    pythonResponse.data.on(
-      "data",
-      (chunk) => {
-        console.log(
-          "AI chunk:",
-          chunk.toString(),
-        );
+    const pythonResponse: AxiosResponse<IncomingMessage> = await axios({
+      method: "POST",
+      url: targetEndpoint,
+      data: req.body,
+      responseType: "stream",
+      headers: {
+        "X-Signature": signature,
+        "X-Timestamp": timestamp,
       },
-    );
+    });
 
+    console.log("Connected to AI stream");
 
-    pythonResponse.data.pipe(res);
+    let upstreamLooksLikeSse = false;
+    let upstreamBuffer = "";
 
+    pythonResponse.data.on("data", (chunk) => {
+      const chunkText = chunk.toString("utf8");
 
+      if (!upstreamLooksLikeSse && looksLikeSseChunk(chunkText)) {
+        upstreamLooksLikeSse = true;
+      }
 
-    pythonResponse.data.on(
-      "end",
-      () => {
-        console.log(
-          "AI stream completed",
-        );
+      if (!upstreamLooksLikeSse) {
+        writeSseEvent(res, chunkText);
+        flushResponse(res);
+        return;
+      }
 
-        res.end();
-      },
-    );
+      upstreamBuffer += chunkText;
 
+      const frames = upstreamBuffer.split("\n\n");
+      upstreamBuffer = frames.pop() ?? "";
 
-    pythonResponse.data.on(
-      "error",
-      (error) => {
-        console.error(
-          "AI stream error:",
-          error,
-        );
+      for (const frame of frames) {
+        const payloadLines = frame
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.replace(/^data:\s*/, ""));
 
-        res.end();
-      },
-    );
+        if (payloadLines.length > 0) {
+          writeSseEvent(res, payloadLines.join("\n"));
+        }
+      }
 
+      flushResponse(res);
+    });
 
-    req.on(
-      "close",
-      () => {
-        console.log(
-          "Client closed connection",
-        );
+    pythonResponse.data.on("end", () => {
+      if (upstreamLooksLikeSse && upstreamBuffer.trim()) {
+        const payloadLines = upstreamBuffer
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.replace(/^data:\s*/, ""));
 
-        pythonResponse.data.destroy();
-      },
-    );
+        if (payloadLines.length > 0) {
+          writeSseEvent(res, payloadLines.join("\n"));
+        }
+      }
+
+      writeSseEvent(res, "done");
+
+      console.log("AI stream completed");
+      res.end();
+    });
+
+    pythonResponse.data.on("error", (error) => {
+      console.error("AI stream error:", error);
+      writeSseEvent(res, "AI assistant unavailable");
+      res.end();
+    });
+
+    req.on("close", () => {
+      console.log("Client closed connection");
+      pythonResponse.data.destroy();
+    });
 
 
   } catch (error: any) {
