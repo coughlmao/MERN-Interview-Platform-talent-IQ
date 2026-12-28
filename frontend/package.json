@@ -15,7 +15,7 @@
     "@stream-io/video-react-sdk": "^1.30.0",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-query": "^5.90.12",
-    "axios": "^1.13.2",
+    "axios": "^1.23.0",
     "canvas-confetti": "^1.9.4",
     "date-fns": "^4.1.0",
     "highlight.js": "^10.7.3",
