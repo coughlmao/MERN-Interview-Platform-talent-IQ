@@ -1,0 +1,23 @@
+repository:
+  default_branch: main
+
+branches:
+  "*":
+    review:
+      excluding_paths:
+        - "node_modules/**"
+        - "dist/**"
+        - "package-lock.json"
+        - "backend/package-lock.json"
+        - "frontend/package-lock.json"
+    summarise: true
+
+reviews:
+  on_new_commits: always
+  on_review_requested: always
+
+conversation:
+  auto_acknowledge: true
+
+labels:
+  - "coderabbit-reviewed"
