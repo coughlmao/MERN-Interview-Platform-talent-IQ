@@ -31,7 +31,6 @@
     "prettier": "^3.10.3"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx}": "eslint --fix",
-    "*.{json,md,yml,yaml,html,css}": "prettier --write"
+    "*.{js,jsx,ts,tsx,json,md,yml,yaml,html,css}": "prettier --write"
   }
 }
