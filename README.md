@@ -1,9 +1,11 @@
 # Talent IQ
 
+![CI](https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ/actions/workflows/ci.yml/badge.svg)
+![CodeQL](https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ/actions/workflows/codeql-analysis.yml/badge.svg)
+
 A full-stack interview platform that enables developers to conduct live coding interviews with real-time video calling, chat, and an in-browser code editor.
 
 Built with React, Node.js, Express, MongoDB, TypeScript, Clerk, Stream Video/Chat, and a custom execution engine.
-
 
 ## Features
 
@@ -16,7 +18,6 @@ Built with React, Node.js, Express, MongoDB, TypeScript, Clerk, Stream Video/Cha
 - Active and recent interview sessions
 - Session lifecycle management
 - Responsive UI built with Tailwind CSS & DaisyUI
-
 
 ## Tech Stack
 
@@ -65,7 +66,6 @@ Each execution:
 
 The execution service was designed to be extensible so additional language runners can be added with minimal changes.
 
-
 ## Project Structure
 
 ```text
@@ -103,7 +103,6 @@ The execution service was designed to be extensible so additional language runne
 
 # Local Setup
 
-
 ## Prerequisites
 
 - Node.js 20+
@@ -111,7 +110,6 @@ The execution service was designed to be extensible so additional language runne
 - MongoDB Atlas (or local MongoDB)
 - Clerk Application
 - Stream Application
-
 
 ## Installation
 
@@ -127,7 +125,6 @@ Install dependencies.
 ```bash
 npm install
 ```
-
 
 ## Environment Variables
 
@@ -154,6 +151,9 @@ STREAM_API_SECRET=
 
 INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
+
+PYTHON_SERVICE_URL=http://localhost:8000
+AI_SECRET_KEY=
 ```
 
 ---
@@ -174,6 +174,8 @@ VITE_CLERK_PUBLISHABLE_KEY=
 VITE_STREAM_API_KEY=
 ```
 
+Safe templates are available at `backend/.env.example` and `frontend/.env.example`.
+Copy them to `.env` files and keep the populated files out of version control.
 
 ## Running the Application
 
@@ -190,7 +192,6 @@ Frontend
 ```bash
 npm run dev --workspace frontend
 ```
-
 
 ## Available API Endpoints
 
@@ -257,7 +258,6 @@ Supported languages:
 - Python
 - JavaScript
 
-
 ## Deployment
 
 The project is configured to deploy on Render.
@@ -273,7 +273,6 @@ npm run build
 ```bash
 npm start
 ```
-
 
 ## Environment Variables (Production)
 
@@ -297,7 +296,6 @@ INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
 ```
 
-
 ## Code Execution Notes
 
 The execution engine is intentionally lightweight and designed for demonstration purposes.
@@ -308,7 +306,6 @@ Current deployment supports:
 - Python
 
 Although the architecture is extensible, Java execution requires a Java Development Kit (JDK), which is not available on Render's standard Node.js runtime. Additional languages can be enabled in environments where the required compilers or interpreters are installed.
-
 
 ## Development Practices
 
@@ -322,7 +319,6 @@ The backend uses:
 - Environment variable validation
 - Modular execution service architecture
 
-
 ## Future Improvements
 
 - Dockerized code execution sandbox
@@ -332,7 +328,6 @@ The backend uses:
 - Interview analytics
 - Additional language support
 
-
 ## License
 
-This project is intended for educational and portfolio purposes.
+This project is licensed under the [MIT License](LICENSE).
