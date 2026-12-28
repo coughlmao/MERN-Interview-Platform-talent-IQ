@@ -1,16 +1,2 @@
 repository:
   default_branch: main
-
-branches:
-  "*":
-    summarise: true
-
-reviews:
-  on_new_commits: always
-  on_review_requested: always
-
-conversation:
-  auto_acknowledge: true
-
-labels:
-  - "coderabbit-reviewed"
