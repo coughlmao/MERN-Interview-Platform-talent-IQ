@@ -61,13 +61,6 @@ const DockedChatbotPanel = ({
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
-  const resizeStateRef = useRef(null);
-
-  useEffect(() => {
-    setMessages([createWelcomeMessage(currentProblem, selectedLanguage)]);
-    setInput("");
-    setLoading(false);
-  }, [currentProblem?.id, selectedLanguage]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -133,10 +126,13 @@ const DockedChatbotPanel = ({
       execution_context: {
         language: selectedLanguage,
         user_code: currentCode,
-        compiler_output: compilerOutput?.output || "Code has not been executed yet",
+        compiler_output:
+          compilerOutput?.error ||
+          compilerOutput?.output ||
+          "Code has not been executed yet",
       },
       chat_history: history
-        .filter((message) => !message.id.startsWith("welcome-"))
+        .filter((message) => message.id !== "welcome")
         .map((message) => ({
           role: message.role,
           content: message.content,
@@ -272,7 +268,9 @@ const DockedChatbotPanel = ({
             {selectedLanguage}
           </span>
           <span className="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 shadow-sm">
-            {currentCode ? `${currentCode.split("\n").length} lines` : "0 lines"}
+            {currentCode
+              ? `${currentCode.split("\n").length} lines`
+              : "0 lines"}
           </span>
           <span className="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 shadow-sm">
             {getOutputSummary(compilerOutput)}
@@ -286,7 +284,9 @@ const DockedChatbotPanel = ({
           <div
             key={msg.id}
             className={`mb-4 flex items-end gap-2.5 ${
-              msg.role === "user" ? "flex-row-reverse justify-start" : "justify-start"
+              msg.role === "user"
+                ? "flex-row-reverse justify-start"
+                : "justify-start"
             }`}
           >
             <div

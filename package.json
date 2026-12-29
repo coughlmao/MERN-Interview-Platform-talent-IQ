@@ -4,13 +4,14 @@
   "description": "",
   "main": "index.js",
   "private": "true",
-  "workspaces":[
+  "workspaces": [
     "backend",
     "frontend"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
-    "start": "npm run start --workspace=backend"
+    "start": "npm run start --workspace=backend",
+    "prepare": "husky"
   },
   "repository": {
     "type": "git",
@@ -23,5 +24,13 @@
   "bugs": {
     "url": "https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ/issues"
   },
-  "homepage": "https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ#readme"
+  "homepage": "https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ#readme",
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "^3.10.3"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,md,yml,yaml,html,css}": "prettier --write"
+  }
 }

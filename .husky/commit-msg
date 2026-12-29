@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+commit_regex='^(build|ci|docs|feat|fix|perf|refactor|revert|style|test|chore)(\(.+\))?: .{1,72}$'
+error_msg="\nInvalid commit message format.\n\nExpected: <type>(<scope>): <subject>\nExample:  feat(sessions): add join endpoint\n\nAllowed types: build, ci, docs, feat, fix, perf, refactor, revert, style, test, chore\n"
+
+message=$(head -n 1 "$1")
+
+if ! echo "$message" | grep -qE "$commit_regex"; then
+  printf "%b" "$error_msg"
+  exit 1
+fi

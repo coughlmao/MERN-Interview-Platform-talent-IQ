@@ -23,13 +23,17 @@ const ProblemPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [currentProblemId, setCurrentProblemId] = useState("two-sum");
   const [selectedLanguage, setselectedLanguage] = useState("javascript");
+  const [isRunning, setIsRunning] = useState(false);
+
+  // Derive problem from URL param; reset editor when problem changes
+  const currentProblemId = id || "two-sum";
+  const currentProblem = PROBLEMS[currentProblemId];
+
   const [code, setCode] = useState(
-    PROBLEMS[currentProblemId].starterCode.javascript,
+    currentProblem?.starterCode?.javascript || "",
   );
   const [output, setOutput] = useState(null);
-  const [isRunning, setIsRunning] = useState(false);
 
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiWidth, setAiWidth] = useState(DEFAULT_AI_WIDTH);
@@ -37,21 +41,11 @@ const ProblemPage = () => {
 
   const aiResizeRef = useRef(null);
 
-  // update problem when URL changes
-  useEffect(() => {
-    if (id && PROBLEMS[id]) {
-      setCurrentProblemId(id);
-      setCode(PROBLEMS[id].starterCode[selectedLanguage]);
-      setOutput(null);
-    }
-  }, [id, selectedLanguage]);
-
-  const currentProblem = PROBLEMS[currentProblemId];
-
   const handleLanguageChange = (e) => {
     const newLang = e.target.value;
     setselectedLanguage(newLang);
-    setCode(currentProblem.starterCode[newLang]);
+    const starterCode = currentProblem?.starterCode?.[newLang] || "";
+    setCode(starterCode);
     setOutput(null);
   };
 
@@ -200,7 +194,7 @@ const ProblemPage = () => {
           style={{ paddingRight: isAiOpen ? `${aiWidth}px` : 0 }}
         >
           <Group className="h-full min-h-0" orientation="horizontal">
-          {/* Left Panel - Problem Description */}
+            {/* Left Panel - Problem Description */}
             <Panel
               id="description-panel"
               order={1}
@@ -226,7 +220,12 @@ const ProblemPage = () => {
             >
               <Group className="h-full min-h-0" orientation="vertical">
                 {/* Top Panel - Code Editor */}
-                <Panel id="editor-panel" order={1} defaultSize={70} minSize={32}>
+                <Panel
+                  id="editor-panel"
+                  order={1}
+                  defaultSize={70}
+                  minSize={32}
+                >
                   <CodeEditorPanel
                     selectedLanguage={selectedLanguage}
                     code={code}
@@ -242,7 +241,12 @@ const ProblemPage = () => {
                 <Separator className="h-1.5 bg-base-300 hover:bg-primary transition-colors cursor-row-resize" />
 
                 {/* Bottom Panel - Output */}
-                <Panel id="output-panel" order={2} defaultSize={30} minSize={18}>
+                <Panel
+                  id="output-panel"
+                  order={2}
+                  defaultSize={30}
+                  minSize={18}
+                >
                   <OutputPanel output={output} />
                 </Panel>
               </Group>

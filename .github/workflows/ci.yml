@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Backend typecheck
+        run: npm run typecheck --workspace backend
+
+      - name: Backend lint
+        run: npm run lint --workspace backend
+
+      - name: Frontend lint
+        run: npm run lint --workspace frontend
+
+      - name: Backend build
+        run: npm run build --workspace backend
+
+      - name: Frontend build
+        run: npm run build --workspace frontend
