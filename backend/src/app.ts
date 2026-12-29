@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import cors from "cors";
+import helmet from "helmet";
 import { serve } from "inngest/express";
 import { clerkMiddleware } from "@clerk/express";
 import { fileURLToPath } from "url";
@@ -26,6 +27,7 @@ const frontendDist = path.resolve(__dirname, "../../frontend/dist");
 
 /* ----------------------------- Middleware ----------------------------- */
 
+app.use(helmet());
 app.use((req, res, next) => {
   if (req.path.toLowerCase().startsWith("/api/execute")) {
     next();
