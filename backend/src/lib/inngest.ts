@@ -61,18 +61,16 @@ export async function handleUserDeleted(
 }
 
 const syncUser = inngest.createFunction(
-  { id: "sync-user" },
-  { event: "clerk/user.created" },
+  { id: "sync-user", triggers: [{ event: "clerk/user.created" }] },
   async ({ event }) => {
-    await handleUserCreated(event as ClerkUserCreatedEvent);
+    await handleUserCreated(event as unknown as ClerkUserCreatedEvent);
   },
 );
 
 const deleteUserFromDB = inngest.createFunction(
-  { id: "delete-user-from-db" },
-  { event: "clerk/user.deleted" },
+  { id: "delete-user-from-db", triggers: [{ event: "clerk/user.deleted" }] },
   async ({ event }) => {
-    await handleUserDeleted(event as ClerkUserDeletedEvent);
+    await handleUserDeleted(event as unknown as ClerkUserDeletedEvent);
   },
 );
 
