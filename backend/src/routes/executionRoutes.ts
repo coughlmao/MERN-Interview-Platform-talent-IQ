@@ -1,4 +1,4 @@
-import express, { Router } from "express";
+import express, { Router, json } from "express";
 import { clerkMiddleware } from "@clerk/express";
 
 import { executeController } from "../controllers/executionController.js";
@@ -11,6 +11,7 @@ router.post(
   "/",
   clerkMiddleware(),
   executeRateLimiter,
+  json({ limit: "1mb" }),
   protectExecutionRoute,
   executeController,
 );
