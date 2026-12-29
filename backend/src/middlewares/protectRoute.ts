@@ -17,27 +17,33 @@ function toRequestUser(user: UserDocument): RequestUser {
 
 export const protectRoute = [
   requireAuth({ signInUrl: "/sign-in" }),
-  async (req: Request, _res: Response, next: NextFunction) => {
-    const { userId: clerkId } = getAuth(req);
-    if (!clerkId) {
-      return next(new AppError(401, "Unauthorized - invalid token"));
-    }
-
-    const user = await UserModel.findOne({ clerkId });
-    if (!user) {
-      const newUser = await UserModel.create({
-        clerkId,
-        name: clerkId,
-        email: `clerk-${clerkId}@clerk.local`,
-        profileImage: "",
-      });
-      req.user = toRequestUser(newUser);
-      next();
-      return;
-    }
-
-    req.user = toRequestUser(user); // attach user to req object
-
-    next();
-  },
+  attachAuthenticatedUser,
 ];
+
+export async function attachAuthenticatedUser(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { userId: clerkId } = getAuth(req);
+  if (!clerkId) {
+    return next(new AppError(401, "Unauthorized - invalid token"));
+  }
+
+  const user = await UserModel.findOne({ clerkId });
+  if (!user) {
+    const newUser = await UserModel.create({
+      clerkId,
+      name: clerkId,
+      email: `clerk-${clerkId}@clerk.local`,
+      profileImage: "",
+    });
+    req.user = toRequestUser(newUser);
+    next();
+    return;
+  }
+
+  req.user = toRequestUser(user); // attach user to req object
+
+  next();
+}
