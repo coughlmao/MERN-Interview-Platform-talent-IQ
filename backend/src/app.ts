@@ -27,12 +27,14 @@ const frontendDist = path.resolve(__dirname, "../../frontend/dist");
 
 /* ----------------------------- Middleware ----------------------------- */
 
+const jsonParser = express.json({ limit: "1mb" });
+
 app.use(helmet());
 app.use((req, res, next) => {
   if (req.path.toLowerCase().startsWith("/api/execute")) {
     next();
   } else {
-    express.json()(req, res, next);
+    jsonParser(req, res, next);
   }
 });
 app.use(
