@@ -29,7 +29,46 @@ const frontendDist = path.resolve(__dirname, "../../frontend/dist");
 
 const jsonParser = express.json({ limit: "1mb" });
 
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          "https://*.clerk.accounts.dev",
+          "https://*.clerk.com",
+          "https://cdn.jsdelivr.net",
+        ],
+        connectSrc: [
+          "'self'",
+          "https://*.clerk.accounts.dev",
+          "https://*.clerk.com",
+          "https://*.getstream.io",
+          "https://*.stream-io.net",
+          "wss://*.getstream.io",
+          "wss://*.stream-io.net",
+          "https://api.stripe.com",
+        ],
+        imgSrc: [
+          "'self'",
+          "data:",
+          "https://*.clerk.com",
+          "https://*.clerk.accounts.dev",
+          "https://*.getstream.io",
+        ],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net"],
+        fontSrc: ["'self'", "data:", "https://cdn.jsdelivr.net"],
+        mediaSrc: [
+          "'self'",
+          "https://*.getstream.io",
+          "https://*.stream-io.net",
+          "blob:",
+        ],
+      },
+    },
+  }),
+);
 app.use((req, res, next) => {
   if (req.path.toLowerCase().startsWith("/api/execute")) {
     next();
