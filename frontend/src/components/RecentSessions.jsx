@@ -51,11 +51,11 @@ const RecentSessions = ({ sessions, isLoading }) => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-sm sm:text-base mb-1 truncate">
-                        {session.problem}
+                        {session.problemTitle}
                       </h3>
                       <span
                         className={`badge badge-sm ${getDifficultyBadgeClass(
-                          session.difficulty
+                          session.difficulty,
                         )}`}
                       >
                         {session.difficulty}
