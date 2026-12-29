@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 interface Env {
-  readonly PORT: string;
+  readonly PORT: string | undefined;
   readonly DB_URL: string;
   readonly NODE_ENV: "development" | "production";
   readonly INNGEST_EVENT_KEY: string;
@@ -13,7 +13,6 @@ interface Env {
 }
 
 const required = [
-  "PORT",
   "DB_URL",
   "NODE_ENV",
   "INNGEST_EVENT_KEY",
@@ -31,7 +30,7 @@ for (const key of required) {
 
 const ENV: Env = {
   get PORT() {
-    return process.env.PORT!;
+    return process.env.PORT;
   },
 
   get DB_URL() {
