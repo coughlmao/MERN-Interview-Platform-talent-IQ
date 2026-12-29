@@ -23,9 +23,17 @@ export const protectRoute = [
       return next(new AppError(401, "Unauthorized - invalid token"));
     }
 
-    const user = await UserModel.findOne({ clerkId }); // find user in db
+    const user = await UserModel.findOne({ clerkId });
     if (!user) {
-      return next(new AppError(404, "User not found"));
+      const newUser = await UserModel.create({
+        clerkId,
+        name: clerkId,
+        email: `clerk-${clerkId}@clerk.local`,
+        profileImage: "",
+      });
+      req.user = toRequestUser(newUser);
+      next();
+      return;
     }
 
     req.user = toRequestUser(user); // attach user to req object
