@@ -53,7 +53,7 @@ export async function getActiveSessions(
   })
     .populate("host", "name profileImage email clerkId")
     .sort({
-      created_at: -1,
+      createdAt: -1,
     })
     .limit(20);
 
@@ -80,7 +80,7 @@ export async function getMyRecentSessions(
     ],
   })
     .sort({
-      created_at: -1,
+      createdAt: -1,
     })
     .limit(20);
 
@@ -93,12 +93,22 @@ export async function getSessionById(
   req: Request,
   res: Response,
 ): Promise<void> {
+  const user = getAuthenticatedUser(req);
+
   const session = await SessionModel.findById(req.params.id)
     .populate("host", "name email profileImage clerkId")
     .populate("participant", "name email profileImage clerkId");
 
   if (!session) {
     throw new AppError(404, "Session not found");
+  }
+
+  if (
+    session.host.toString() !== user._id.toString() &&
+    (!session.participant ||
+      session.participant.toString() !== user._id.toString())
+  ) {
+    throw new AppError(403, "Not authorized to view this session");
   }
 
   res.status(200).json({
