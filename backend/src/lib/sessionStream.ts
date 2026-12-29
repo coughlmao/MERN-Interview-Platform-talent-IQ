@@ -37,11 +37,28 @@ export async function joinSessionResources(
 }
 
 export async function deleteSessionResources(callId: string): Promise<void> {
-  await streamClient.video.call("default", callId).delete({
-    hard: true,
-  });
+  const errors: string[] = [];
 
-  const channel = chatClient.channel("messaging", callId);
+  try {
+    await streamClient.video.call("default", callId).delete({
+      hard: true,
+    });
+  } catch (error) {
+    errors.push(
+      `video call deletion failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
-  await channel.delete();
+  try {
+    const channel = chatClient.channel("messaging", callId);
+    await channel.delete();
+  } catch (error) {
+    errors.push(
+      `chat channel deletion failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (errors.length > 0) {
+    console.error(`Partial cleanup for call ${callId}:`, errors.join("; "));
+  }
 }
