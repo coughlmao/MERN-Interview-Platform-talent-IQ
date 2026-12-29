@@ -31,13 +31,18 @@ export async function createSession(
     callId,
   });
 
-  await createSessionResources({
-    callId,
-    clerkId: user.clerkId,
-    sessionId: session._id.toString(),
-    problemTitle,
-    difficulty,
-  });
+  try {
+    await createSessionResources({
+      callId,
+      clerkId: user.clerkId,
+      sessionId: session._id.toString(),
+      problemTitle,
+      difficulty,
+    });
+  } catch (error) {
+    await SessionModel.findByIdAndDelete(session._id);
+    throw error;
+  }
 
   res.status(201).json({
     session,
