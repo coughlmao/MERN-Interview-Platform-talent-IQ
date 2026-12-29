@@ -40,6 +40,7 @@ app.use(
           "https://*.clerk.com",
           "https://cdn.jsdelivr.net",
         ],
+        workerSrc: ["'self'", "blob:"],
         connectSrc: [
           "'self'",
           "https://*.clerk.accounts.dev",
