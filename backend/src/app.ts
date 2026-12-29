@@ -16,7 +16,7 @@ import farmchatRoutes from "./routes/assistantRoutes.js";
 
 const app = express();
 
-app.set("trust proxy", true);
+app.set("trust proxy", 1);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,7 +24,13 @@ const frontendDist = path.resolve(__dirname, "../../frontend/dist");
 
 /* ----------------------------- Middleware ----------------------------- */
 
-app.use(express.json());
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api/execute")) {
+    next();
+  } else {
+    express.json()(req, res, next);
+  }
+});
 app.use(
   cors({
     origin: ENV.CLIENT_URL,
