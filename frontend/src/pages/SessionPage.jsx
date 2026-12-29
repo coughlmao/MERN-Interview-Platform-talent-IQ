@@ -2,12 +2,13 @@ import { useUser } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Panel, Group, Separator } from "react-resizable-panels";
-import { Loader2Icon, LogOutIcon, PhoneOffIcon } from "lucide-react";
+import { Loader2Icon, LogOutIcon, PhoneOffIcon, XIcon } from "lucide-react";
 import { StreamCall, StreamVideo } from "@stream-io/video-react-sdk";
 
 import {
   useEndSession,
   useJoinSession,
+  useLeaveSession,
   useSessionById,
 } from "../hooks/useSessions.js";
 import { PROBLEMS } from "../data/problems.js";
@@ -34,6 +35,7 @@ const SessionPage = () => {
 
   const joinSessionMutation = useJoinSession();
   const endSessionMutation = useEndSession();
+  const leaveSessionMutation = useLeaveSession();
 
   const session = sessionData?.session;
   const isHost = session?.host?.clerkId === user?.id;
@@ -157,6 +159,30 @@ const SessionPage = () => {
                               <LogOutIcon className="w-4 h-4" />
                             )}
                             End Session
+                          </button>
+                        )}
+                        {isParticipant && session?.status === "active" && (
+                          <button
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  "Are you sure you want to leave this session?",
+                                )
+                              ) {
+                                leaveSessionMutation.mutate(id, {
+                                  onSuccess: () => navigate("/dashboard"),
+                                });
+                              }
+                            }}
+                            disabled={leaveSessionMutation.isPending}
+                            className="btn btn-outline btn-sm gap-2"
+                          >
+                            {leaveSessionMutation.isPending ? (
+                              <Loader2Icon className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <XIcon className="w-4 h-4" />
+                            )}
+                            Leave Session
                           </button>
                         )}
                         {session?.status === "completed" && (

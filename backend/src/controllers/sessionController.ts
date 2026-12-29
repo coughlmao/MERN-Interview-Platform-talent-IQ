@@ -124,35 +124,70 @@ export async function getSessionById(
 export async function joinSession(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
 
+  const session = await SessionModel.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      status: "active",
+      participant: null,
+      $nor: [{ host: user._id }],
+    },
+    { participant: user._id },
+    { new: true },
+  );
+
+  if (!session) {
+    const existing = await SessionModel.findById(req.params.id);
+    if (!existing) {
+      throw new AppError(404, "Session not found");
+    }
+    if (existing.status !== "active") {
+      throw new AppError(400, "Cannot join a completed session");
+    }
+    if (existing.host.toString() === user._id.toString()) {
+      throw new AppError(
+        400,
+        "Host cannot join their own session as participant",
+      );
+    }
+    if (existing.participant) {
+      throw new AppError(409, "Session is full");
+    }
+    throw new AppError(409, "Session is full");
+  }
+
+  await joinSessionResources(session.callId, user.clerkId);
+
+  res.status(200).json({
+    session,
+  });
+}
+
+export async function leaveSession(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+
   const session = await SessionModel.findById(req.params.id);
 
   if (!session) {
     throw new AppError(404, "Session not found");
   }
 
-  if (session.status !== "active") {
-    throw new AppError(400, "Cannot join a completed session");
-  }
-
   if (session.host.toString() === user._id.toString()) {
-    throw new AppError(
-      400,
-      "Host cannot join their own session as participant",
-    );
+    throw new AppError(403, "Host cannot leave; use End Session instead");
   }
 
-  if (session.participant) {
-    throw new AppError(409, "Session is full");
+  if (
+    !session.participant ||
+    session.participant.toString() !== user._id.toString()
+  ) {
+    throw new AppError(403, "You are not a participant in this session");
   }
 
-  session.participant = user._id;
-
+  session.participant = null;
   await session.save();
-
-  await joinSessionResources(session.callId, user.clerkId);
 
   res.status(200).json({
     session,
+    message: "Left session successfully",
   });
 }
 
