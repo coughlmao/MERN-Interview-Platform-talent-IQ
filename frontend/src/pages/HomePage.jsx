@@ -65,7 +65,7 @@ const HomePage = () => {
 
             {/* Caption */}
             <p className="text-xl text-base-content/70 leading-relaxed max-w-xl">
-              The ultimate platoform for collaboratig coding interviews and pair
+              The ultimate platform for collaborating coding interviews and pair
               programming. Connect face-to-face, code in real-time, and ace your
               technical interviews.
             </p>
@@ -171,7 +171,7 @@ const HomePage = () => {
               </div>
               <h3 className="card-title">Live Code Editor</h3>
               <p className="text-base-content/70">
-                Collaborate in real-time with syntax highlighting and mutltiple
+                Collaborate in real-time with syntax highlighting and multiple
                 language support
               </p>
             </div>
