@@ -55,13 +55,13 @@ const ActiveSessions = ({ sessions, isLoading, isUserInSession }) => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between sm:justify-start gap-2 mb-1">
                         <h3 className="font-bold text-sm sm:text-lg truncate">
-                          {session.problem}
+                          {session.problemTitle}
                         </h3>
 
                         {/* desktop inline difficulty with proper color */}
                         <span
                           className={`hidden sm:inline-block badge badge-sm ml-2 ${getDifficultyBadgeClass(
-                            session.difficulty
+                            session.difficulty,
                           )}`}
                         >
                           {session.difficulty?.slice(0, 1).toUpperCase() +
@@ -99,7 +99,7 @@ const ActiveSessions = ({ sessions, isLoading, isUserInSession }) => {
                   <div className="sm:hidden inline-flex items-center gap-4 mt-2 self-start">
                     <span
                       className={`badge badge-sm ${getDifficultyBadgeClass(
-                        session.difficulty
+                        session.difficulty,
                       )}`}
                     >
                       {session.difficulty?.slice(0, 1).toUpperCase() +
@@ -113,7 +113,7 @@ const ActiveSessions = ({ sessions, isLoading, isUserInSession }) => {
                         </button>
                       ) : (
                         <Link
-                          to={`/session/${session._id}`}
+                          to={`/sessions/${session._id}`}
                           className="btn btn-primary btn-xs px-3 py-1 gap-2 h-7 w-auto max-w-24 shrink-0"
                         >
                           {isUserInSession(session) ? "Rejoin" : "Join"}
@@ -131,7 +131,7 @@ const ActiveSessions = ({ sessions, isLoading, isUserInSession }) => {
                       </button>
                     ) : (
                       <Link
-                        to={`/session/${session._id}`}
+                        to={`/sessions/${session._id}`}
                         className="btn btn-primary btn-sm gap-2 px-3 py-1 sm:px-4 sm:py-2 text-sm sm:text-base"
                       >
                         {isUserInSession(session) ? "Rejoin" : "Join"}
