@@ -8,10 +8,7 @@ import { cleanupWorkspace, createWorkspace } from "./workspace.js";
 
 const PYTHON = process.platform === "win32" ? "python" : "python3";
 
-export async function runPython(
-  code: string,
-  input = "",
-): Promise<ExecuteResult> {
+export async function runPython(code: string, input = ""): Promise<ExecuteResult> {
   const dir = createWorkspace();
 
   try {
@@ -19,12 +16,7 @@ export async function runPython(
 
     fs.writeFileSync(file, code);
 
-    const result = await runProcess(
-      PYTHON,
-      [file],
-      input,
-      EXECUTION_LIMITS.TIMEOUTS.RUN,
-    );
+    const result = await runProcess(PYTHON, [file], input, EXECUTION_LIMITS.TIMEOUTS.RUN);
 
     return {
       stdout: result.stdout,

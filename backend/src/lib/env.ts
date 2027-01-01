@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 
 dotenv.config();
+
 interface Env {
   readonly PORT: string | undefined;
   readonly DB_URL: string;
@@ -10,6 +11,8 @@ interface Env {
   readonly STREAM_API_KEY: string;
   readonly STREAM_API_SECRET: string;
   readonly CLIENT_URL: string;
+  readonly PYTHON_SERVICE_URL: string | undefined;
+  readonly AI_SECRET_KEY: string | undefined;
 }
 
 const required = [
@@ -26,6 +29,21 @@ for (const key of required) {
   if (!process.env[key]) {
     throw new Error(`Missing required environment variable: ${key}`);
   }
+}
+
+if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "production") {
+  throw new Error(
+    `Invalid NODE_ENV: ${process.env.NODE_ENV}. Must be "development" or "production".`,
+  );
+}
+
+const pythonServiceUrl = process.env.PYTHON_SERVICE_URL;
+if (
+  pythonServiceUrl &&
+  !pythonServiceUrl.startsWith("http://") &&
+  !pythonServiceUrl.startsWith("https://")
+) {
+  throw new Error("PYTHON_SERVICE_URL must be a valid http(s) URL.");
 }
 
 const ENV: Env = {
@@ -59,6 +77,14 @@ const ENV: Env = {
 
   get CLIENT_URL() {
     return process.env.CLIENT_URL!;
+  },
+
+  get PYTHON_SERVICE_URL() {
+    return process.env.PYTHON_SERVICE_URL;
+  },
+
+  get AI_SECRET_KEY() {
+    return process.env.AI_SECRET_KEY;
   },
 };
 

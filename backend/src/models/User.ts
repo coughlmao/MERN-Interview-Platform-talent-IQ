@@ -1,9 +1,4 @@
-import mongoose, {
-  InferSchemaType,
-  HydratedDocument,
-  Model,
-  Schema,
-} from "mongoose";
+import mongoose, { InferSchemaType, HydratedDocument, Model, Schema } from "mongoose";
 
 const userSchema = new Schema(
   {

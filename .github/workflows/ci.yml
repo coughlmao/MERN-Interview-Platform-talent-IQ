@@ -34,6 +34,12 @@ jobs:
       - name: Backend lint
         run: npm run lint --workspace backend
 
+      - name: Backend tests
+        run: npm run test --workspace backend
+
+      - name: Backend Prettier check
+        run: npx prettier --check "backend/src/**/*.ts" "backend/tests/**/*.ts" "backend/eslint.config.js"
+
       - name: Frontend lint
         run: npm run lint --workspace frontend
 

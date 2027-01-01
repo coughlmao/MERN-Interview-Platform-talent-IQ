@@ -19,10 +19,13 @@ export function runProcess(
   timeout: number = 3000,
   cwd?: string,
 ): Promise<ProcessResult> {
+  const detached = process.platform !== "win32";
+
   return new Promise((resolve) => {
     const proc = spawn(command, args, {
       cwd: cwd ?? process.cwd(),
       stdio: "pipe",
+      detached,
     });
 
     let stdout = "";
@@ -30,6 +33,18 @@ export function runProcess(
 
     let finished = false;
     let timedOut = false;
+
+    function killProcess(): void {
+      try {
+        if (detached && proc.pid) {
+          process.kill(-proc.pid, "SIGKILL");
+        } else {
+          proc.kill("SIGKILL");
+        }
+      } catch {
+        // Process already exited; ignore.
+      }
+    }
 
     function finish(result: ProcessResult) {
       if (finished) return;
@@ -41,14 +56,14 @@ export function runProcess(
 
     const timer = setTimeout(() => {
       timedOut = true;
-      proc.kill("SIGKILL");
+      killProcess();
     }, timeout);
 
     proc.stdout.on("data", (chunk) => {
       stdout += chunk.toString();
 
       if (stdout.length > EXECUTION_LIMITS.MAX_OUTPUT_SIZE) {
-        proc.kill("SIGKILL");
+        killProcess();
       }
     });
 
@@ -56,7 +71,7 @@ export function runProcess(
       stderr += chunk.toString();
 
       if (stderr.length > EXECUTION_LIMITS.MAX_OUTPUT_SIZE) {
-        proc.kill("SIGKILL");
+        killProcess();
       }
     });
 

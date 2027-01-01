@@ -6,10 +6,7 @@ import type { ExecuteResult } from "../types/execution.js";
 import { runProcess } from "./process.js";
 import { cleanupWorkspace, createWorkspace } from "./workspace.js";
 
-export async function runJava(
-  code: string,
-  input = "",
-): Promise<ExecuteResult> {
+export async function runJava(code: string, input = ""): Promise<ExecuteResult> {
   const dir = createWorkspace();
 
   try {
@@ -33,13 +30,7 @@ export async function runJava(
       };
     }
 
-    const run = await runProcess(
-      "java",
-      ["Main"],
-      input,
-      EXECUTION_LIMITS.TIMEOUTS.RUN,
-      dir,
-    );
+    const run = await runProcess("java", ["Main"], input, EXECUTION_LIMITS.TIMEOUTS.RUN, dir);
 
     return {
       stdout: run.stdout,
@@ -49,13 +40,4 @@ export async function runJava(
   } finally {
     await cleanupWorkspace(dir);
   }
-}
-
-export async function runJavaInDev(): Promise<ExecuteResult> {
-  return {
-    stdout: "",
-    stderr:
-      "Java execution is temporarily disabled in the hosted version because the deployment environment does not include a Java runtime.",
-    success: false,
-  };
 }

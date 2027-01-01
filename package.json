@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "private": "true",
+  "private": true,
   "workspaces": [
     "backend",
     "frontend"
@@ -11,6 +11,8 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "start": "npm run start --workspace=backend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepare": "husky"
   },
   "repository": {
@@ -19,7 +21,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "bugs": {
     "url": "https://github.com/coughlmao/MERN-Interview-Platform-talent-IQ/issues"

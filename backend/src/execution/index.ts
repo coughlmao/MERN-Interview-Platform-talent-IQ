@@ -9,10 +9,7 @@ const runners = {
   python: runPython,
   javascript: runJS,
   java: runJava,
-} satisfies Record<
-  Language,
-  (code: string, input?: string) => Promise<ExecuteResult>
->;
+} satisfies Record<Language, (code: string, input?: string) => Promise<ExecuteResult>>;
 
 export async function executeCode(
   language: Language,

@@ -1,10 +1,8 @@
 import { Inngest } from "inngest";
 
-import type {
-  ClerkUserCreatedEvent,
-  ClerkUserDeletedEvent,
-} from "../types/clerkEvents.js";
+import type { ClerkUserCreatedEvent, ClerkUserDeletedEvent } from "../types/clerkEvents.js";
 import connectDB from "./db.js";
+import logger from "./logger.js";
 import SessionModel from "../models/Session.js";
 import UserModel from "../models/User.js";
 import { deleteStreamUser, upsertStreamUser } from "./stream.js";
@@ -19,9 +17,7 @@ export const inngest = new Inngest({
  * Business logic for syncing a newly created Clerk user.
  * Exported separately so it can be unit tested without Inngest.
  */
-export async function handleUserCreated(
-  event: ClerkUserCreatedEvent,
-): Promise<void> {
+export async function handleUserCreated(event: ClerkUserCreatedEvent): Promise<void> {
   await connectDB();
 
   const { id, email_addresses, first_name, last_name, image_url } = event.data;
@@ -49,9 +45,7 @@ export async function handleUserCreated(
 /**
  * Business logic for deleting a Clerk user.
  */
-export async function handleUserDeleted(
-  event: ClerkUserDeletedEvent,
-): Promise<void> {
+export async function handleUserDeleted(event: ClerkUserDeletedEvent): Promise<void> {
   await connectDB();
 
   const { id } = event.data;
@@ -92,9 +86,7 @@ async function cleanupAbandonedParticipants(): Promise<number> {
   );
 
   if (result.modifiedCount > 0) {
-    console.log(
-      `Cleaned up ${result.modifiedCount} abandoned participant(s) in sessions`,
-    );
+    logger.info({ count: result.modifiedCount }, "Cleaned up abandoned participants");
   }
 
   return result.modifiedCount;
