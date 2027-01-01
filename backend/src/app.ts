@@ -8,12 +8,15 @@ import { fileURLToPath } from "url";
 import fs from "fs";
 
 import ENV from "./lib/env.js";
+import logger from "./lib/logger.js";
 import { inngest, functions } from "./lib/inngest.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import executionRoutes from "./routes/executionRoutes.js";
-import errorHandler from "./middlewares/errorHandler.js";
+import errorHandler, { notFound } from "./middlewares/errorHandler.js";
 import farmchatRoutes from "./routes/assistantRoutes.js";
+
+import { handleAuthError } from "./middlewares/protectRoute.js";
 
 const app = express();
 
@@ -60,12 +63,7 @@ app.use(
         ],
         styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net"],
         fontSrc: ["'self'", "data:", "https://cdn.jsdelivr.net"],
-        mediaSrc: [
-          "'self'",
-          "https://*.getstream.io",
-          "https://*.stream-io.net",
-          "blob:",
-        ],
+        mediaSrc: ["'self'", "https://*.getstream.io", "https://*.stream-io.net", "blob:"],
       },
     },
   }),
@@ -84,11 +82,21 @@ app.use(
     credentials: true,
   }),
 );
-app.use(clerkMiddleware()); // adds auth field to req object: req.auth()
+const clerkAuth = clerkMiddleware();
+
+app.use((req, res, next) => {
+  clerkAuth(req, res, (err) => {
+    if (err) {
+      handleAuthError(err, req, res);
+      return;
+    }
+    next();
+  });
+}); // adds auth field to req object: req.auth()
 
 /* ------------------------------- Routes ------------------------------- */
 app.use((req, res, next) => {
-  console.log(req.method, req.originalUrl);
+  logger.info({ method: req.method, path: req.originalUrl });
   next();
 });
 
@@ -104,13 +112,13 @@ app.use("/api/chats", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/execute", executionRoutes);
 app.use("/api/assist", farmchatRoutes);
+app.use(notFound);
 app.use(errorHandler);
 
 /* ---------------------------- Production ------------------------------ */
 
 if (ENV.NODE_ENV === "production") {
-  if (!fs.existsSync(frontendDist))
-    throw new Error(`Frontend build not found: ${frontendDist}`);
+  if (!fs.existsSync(frontendDist)) throw new Error(`Frontend build not found: ${frontendDist}`);
 
   app.use(express.static(frontendDist));
 
