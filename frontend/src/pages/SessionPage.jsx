@@ -11,6 +11,7 @@ import {
   useLeaveSession,
   useSessionById,
 } from "../hooks/useSessions.js";
+import { sessionApi } from "../api/sessions.js";
 import { PROBLEMS } from "../data/problems.js";
 import { executeCode } from "../lib/executionService.js";
 import Navbar from "../components/Navbar.jsx";
@@ -70,6 +71,21 @@ const SessionPage = () => {
     joinSessionMutation,
     refetch,
   ]);
+
+  // heartbeat: keep participantLastActiveAt fresh while connected
+  useEffect(() => {
+    if (!session || loadingSession) return;
+    if (!isHost && !isParticipant) return;
+
+    const heartbeat = () => {
+      sessionApi.heartbeatSession(id).catch(() => {});
+    };
+
+    heartbeat();
+    const interval = setInterval(heartbeat, 30_000);
+
+    return () => clearInterval(interval);
+  }, [session, loadingSession, isHost, isParticipant, id]);
 
   // redirect the "participant" when session ends
   useEffect(() => {

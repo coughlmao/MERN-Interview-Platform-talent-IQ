@@ -5,8 +5,11 @@ import type {
   ClerkUserDeletedEvent,
 } from "../types/clerkEvents.js";
 import connectDB from "./db.js";
+import SessionModel from "../models/Session.js";
 import UserModel from "../models/User.js";
 import { deleteStreamUser, upsertStreamUser } from "./stream.js";
+
+const STALE_SESSION_MINUTES = 10;
 
 export const inngest = new Inngest({
   id: "talent-iq",
@@ -74,4 +77,37 @@ const deleteUserFromDB = inngest.createFunction(
   },
 );
 
-export const functions = [syncUser, deleteUserFromDB];
+async function cleanupAbandonedParticipants(): Promise<number> {
+  await connectDB();
+
+  const cutoff = new Date(Date.now() - STALE_SESSION_MINUTES * 60 * 1000);
+
+  const result = await SessionModel.updateMany(
+    {
+      status: "active",
+      participant: { $exists: true },
+      participantLastActiveAt: { $lt: cutoff },
+    },
+    { $set: { participant: null, participantLastActiveAt: null } },
+  );
+
+  if (result.modifiedCount > 0) {
+    console.log(
+      `Cleaned up ${result.modifiedCount} abandoned participant(s) in sessions`,
+    );
+  }
+
+  return result.modifiedCount;
+}
+
+const cleanupAbandonedSessions = inngest.createFunction(
+  {
+    id: "cleanup-abandoned-participants",
+    triggers: [{ cron: `*/5 * * * *` }],
+  },
+  async () => {
+    return await cleanupAbandonedParticipants();
+  },
+);
+
+export const functions = [syncUser, deleteUserFromDB, cleanupAbandonedSessions];

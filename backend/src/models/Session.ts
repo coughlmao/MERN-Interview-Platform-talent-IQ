@@ -26,6 +26,10 @@ const sessionSchema = new Schema(
       ref: "User",
       default: null,
     },
+    participantLastActiveAt: {
+      type: Date,
+      default: null,
+    },
     status: {
       type: String,
       enum: ["active", "completed"],

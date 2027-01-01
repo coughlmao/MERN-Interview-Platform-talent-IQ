@@ -32,6 +32,10 @@ export const sessionApi = {
     const response = await axiosInstance.post(`/sessions/${id}/leave`);
     return response.data;
   },
+  heartbeatSession: async (id) => {
+    const response = await axiosInstance.post(`/sessions/${id}/heartbeat`);
+    return response.data;
+  },
   getStreamToken: async () => {
     const response = await axiosInstance.get(`/chats/token`);
     return response.data;

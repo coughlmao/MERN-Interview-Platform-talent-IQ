@@ -131,7 +131,10 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
       participant: null,
       $nor: [{ host: user._id }],
     },
-    { participant: user._id },
+    {
+      participant: user._id,
+      participantLastActiveAt: new Date(),
+    },
     { new: true },
   );
 
@@ -160,6 +163,26 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
   res.status(200).json({
     session,
   });
+}
+
+export async function heartbeatSession(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const user = getAuthenticatedUser(req);
+
+  const session = await SessionModel.findById(req.params.id);
+
+  if (!session) {
+    throw new AppError(404, "Session not found");
+  }
+
+  if (session.participant?.toString() === user._id.toString()) {
+    session.participantLastActiveAt = new Date();
+    await session.save();
+  }
+
+  res.status(204).send();
 }
 
 export async function leaveSession(req: Request, res: Response): Promise<void> {
