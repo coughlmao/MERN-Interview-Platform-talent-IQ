@@ -38,12 +38,16 @@ if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "producti
 }
 
 const pythonServiceUrl = process.env.PYTHON_SERVICE_URL;
-if (
-  pythonServiceUrl &&
-  !pythonServiceUrl.startsWith("http://") &&
-  !pythonServiceUrl.startsWith("https://")
-) {
-  throw new Error("PYTHON_SERVICE_URL must be a valid http(s) URL.");
+if (pythonServiceUrl) {
+  let parsed: URL;
+  try {
+    parsed = new URL(pythonServiceUrl);
+  } catch {
+    throw new Error("PYTHON_SERVICE_URL must be a valid http(s) URL.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("PYTHON_SERVICE_URL must be a valid http(s) URL.");
+  }
 }
 
 const ENV: Env = {
