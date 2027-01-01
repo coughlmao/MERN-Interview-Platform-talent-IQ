@@ -17,7 +17,17 @@ async function bootstrap() {
 
     const shutdown = (signal: string) => {
       logger.info({ signal }, "Shutting down");
+
+      const forceExit = setTimeout(() => {
+        logger.warn({ signal }, "Shutdown drain timed out; closing remaining connections");
+        server.closeAllConnections();
+        void mongoose.connection.close().finally(() => process.exit(1));
+      }, 10_000);
+
+      forceExit.unref();
+
       server.close(async () => {
+        clearTimeout(forceExit);
         await mongoose.connection.close();
         process.exit(0);
       });

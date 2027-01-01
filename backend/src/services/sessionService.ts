@@ -8,6 +8,7 @@ import {
   leaveSessionResources,
 } from "../lib/sessionStream.js";
 import { generateCallId } from "../lib/generateCallId.js";
+import logger from "../lib/logger.js";
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -49,7 +50,8 @@ export async function getActiveSessions() {
   return SessionModel.find({
     status: "active",
   })
-    .populate("host", "name profileImage")
+    .populate("host", "name profileImage clerkId")
+    .populate("participant", "name profileImage clerkId")
     .sort({ createdAt: -1 })
     .limit(20);
 }
@@ -83,31 +85,52 @@ export async function getSessionById(user: RequestUser, id: string) {
 }
 
 export async function joinSession(user: RequestUser, id: string) {
+  const existing = await SessionModel.findById(id);
+
+  if (!existing) {
+    throw new AppError(404, "Session not found");
+  }
+
+  if (existing.status !== "active") {
+    throw new AppError(400, "Cannot join a completed session");
+  }
+
+  if (existing.host.toString() === user._id.toString()) {
+    throw new AppError(400, "Host cannot join their own session as participant");
+  }
+
   const session = await SessionModel.findOneAndUpdate(
     {
       _id: id,
       status: "active",
       participant: null,
-      $nor: [{ host: user._id }],
+      revision: existing.revision,
     },
     {
-      participant: user._id,
-      participantLastActiveAt: new Date(),
+      $set: {
+        participant: user._id,
+        participantLastActiveAt: new Date(),
+      },
+      $inc: { revision: 1 },
     },
     { new: true },
   );
 
   if (!session) {
-    const existing = await SessionModel.findById(id);
-    if (!existing) {
+    const current = await SessionModel.findById(id);
+
+    if (!current) {
       throw new AppError(404, "Session not found");
     }
-    if (existing.status !== "active") {
+
+    if (current.status !== "active") {
       throw new AppError(400, "Cannot join a completed session");
     }
-    if (existing.host.toString() === user._id.toString()) {
+
+    if (current.host.toString() === user._id.toString()) {
       throw new AppError(400, "Host cannot join their own session as participant");
     }
+
     throw new AppError(409, "Session is full");
   }
 
@@ -115,9 +138,29 @@ export async function joinSession(user: RequestUser, id: string) {
     await joinSessionResources(session.callId, user.clerkId);
   } catch (error) {
     await SessionModel.updateOne(
-      { _id: session._id, participant: user._id },
-      { $set: { participant: null, participantLastActiveAt: null } },
+      {
+        _id: session._id,
+        participant: user._id,
+        revision: session.revision,
+      },
+      {
+        $set: {
+          participant: null,
+          participantLastActiveAt: null,
+        },
+        $inc: { revision: 1 },
+      },
     );
+
+    try {
+      await leaveSessionResources(session.callId, user.clerkId);
+    } catch (removeError) {
+      logger.error(
+        { err: removeError, sessionId: session._id, clerkId: user.clerkId },
+        "Failed to remove chat member during join rollback",
+      );
+    }
+
     throw error;
   }
 
@@ -125,18 +168,18 @@ export async function joinSession(user: RequestUser, id: string) {
 }
 
 export async function heartbeatSession(user: RequestUser, id: string) {
-  const session = await SessionModel.findById(id);
+  const result = await SessionModel.updateOne(
+    { _id: id, status: "active", participant: user._id },
+    { $set: { participantLastActiveAt: new Date() } },
+  );
 
-  if (!session) {
-    throw new AppError(404, "Session not found");
+  if (result.matchedCount === 0) {
+    const session = await SessionModel.findById(id);
+
+    if (!session) {
+      throw new AppError(404, "Session not found");
+    }
   }
-
-  if (session.participant?.toString() === user._id.toString()) {
-    session.participantLastActiveAt = new Date();
-    await session.save();
-  }
-
-  return session;
 }
 
 export async function leaveSession(user: RequestUser, id: string) {
@@ -154,12 +197,57 @@ export async function leaveSession(user: RequestUser, id: string) {
     throw new AppError(403, "You are not a participant in this session");
   }
 
-  session.participant = null;
-  await session.save();
+  const updated = await SessionModel.findOneAndUpdate(
+    {
+      _id: id,
+      status: "active",
+      participant: user._id,
+      revision: session.revision,
+    },
+    {
+      $set: {
+        participant: null,
+        participantLastActiveAt: null,
+      },
+      $inc: { revision: 1 },
+    },
+    { new: true },
+  );
 
-  await leaveSessionResources(session.callId, user.clerkId);
+  if (!updated) {
+    throw new AppError(409, "Session state changed, please try again");
+  }
 
-  return session;
+  try {
+    await leaveSessionResources(session.callId, user.clerkId);
+  } catch (error) {
+    const restored = await SessionModel.updateOne(
+      {
+        _id: id,
+        status: "active",
+        participant: null,
+        revision: updated.revision,
+      },
+      {
+        $set: {
+          participant: user._id,
+          participantLastActiveAt: new Date(),
+        },
+        $inc: { revision: 1 },
+      },
+    );
+
+    if (restored.modifiedCount === 0) {
+      logger.error(
+        { err: error, sessionId: id, clerkId: user.clerkId },
+        "Failed to restore session participant after leave failure",
+      );
+    }
+
+    throw new AppError(502, "Failed to leave session. Please try again.");
+  }
+
+  return updated;
 }
 
 export async function endSession(user: RequestUser, id: string) {
@@ -177,11 +265,24 @@ export async function endSession(user: RequestUser, id: string) {
     throw new AppError(400, "Session is already completed");
   }
 
+  const updated = await SessionModel.findOneAndUpdate(
+    {
+      _id: id,
+      status: "active",
+      revision: session.revision,
+    },
+    {
+      $set: { status: "completed" },
+      $inc: { revision: 1 },
+    },
+    { new: true },
+  );
+
+  if (!updated) {
+    throw new AppError(409, "Session state changed, please try again");
+  }
+
   await deleteSessionResources(session.callId);
 
-  session.status = "completed";
-
-  await session.save();
-
-  return session;
+  return updated;
 }

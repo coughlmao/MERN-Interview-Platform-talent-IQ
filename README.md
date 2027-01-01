@@ -200,22 +200,24 @@ npm run dev --workspace frontend
 
 ## Available API Endpoints
 
-All routes are under `/api` and require a Clerk session (session cookie or
-`Authorization: Bearer <jwt>`). Unauthenticated requests to `/api/*` return
-`401` with `{"message":"Unauthorized"}`; browser navigations redirect to
-`/sign-in`.
+All routes are under `/api`. Application routes require a Clerk session (session cookie or
+`Authorization: Bearer <jwt>`); `/api/inngest` is the exception, mounted directly on Inngest's
+handler and verified with Inngest's signed-request mechanism rather than Clerk. Unauthenticated
+requests to Clerk-protected `/api/*` return `401` with `{"message":"Unauthorized"}`; browser
+navigations redirect to `/sign-in`.
 
 ### Common responses
 
-| Status          | Body                             | When                                                                                           |
-| --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 200 / 201 / 204 | JSON (204 is empty)              | Success                                                                                        |
-| 400             | `{"message": string}`            | Invalid id format, Zod validation failure, or invalid state (e.g. joining a completed session) |
-| 401             | `{"message": "Unauthorized"}`    | Missing or invalid Clerk session                                                               |
-| 403             | `{"message": string}`            | Not the host/participant, or a non-host trying to end/end-as-host actions                      |
-| 404             | `{"message": string}`            | Session not found                                                                              |
-| 409             | `{"message": "Session is full"}` | Joining a session that already has a participant                                               |
-| 429             | `{"error": string}`              | Rate limit (10/min execute, 20/min assistant)                                                  |
+| Status          | Body                          | When                                                                                           |
+| --------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| 200 / 201 / 204 | JSON (204 is empty)           | Success                                                                                        |
+| 400             | `{"message": string}`         | Invalid id format, Zod validation failure, or invalid state (e.g. joining a completed session) |
+| 401             | `{"message": "Unauthorized"}` | Missing or invalid Clerk session                                                               |
+| 403             | `{"message": string}`         | Not the host/participant, or a non-host trying to end a session                                |
+| 404             | `{"message": string}`         | Session not found                                                                              |
+| 409             | `{"message": string}`         | Joining a full session, or the session changed concurrently                                    |
+| 502             | `{"error": string}`           | Stream cleanup failed while leaving; the session claim was restored                            |
+| 429             | `{"error": string}`           | Rate limit (10/min execute, 20/min assistant)                                                  |
 
 Validation schemas are Zod schemas in `backend/src/lib/validation.ts`. The
 assistant schema is passthrough, so extra provider fields are allowed.
@@ -260,7 +262,8 @@ GET /api/sessions/active
 Fetch active sessions.
 
 Response `200`: `{ "sessions": [...] }` — up to 20 most recently created active
-sessions, with host name/profile only (no email/clerkId).
+sessions, with host/participant name, profile image, and Clerk ID for
+membership checks (email is not included).
 
 ```
 GET /api/sessions/my-recent
@@ -311,7 +314,9 @@ Leave a session as a participant. The host cannot leave; use End Session
 instead.
 
 Response `200`: `{ "session": ..., "message": "Left session successfully" }`.
-`403` for the host or a non-participant.
+`403` for the host or a non-participant, and `409` if the session changed
+concurrently. If Stream removal fails, the database claim is restored and the
+endpoint returns `502` so the client can retry.
 
 ```
 POST /api/sessions/:id/end

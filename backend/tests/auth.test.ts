@@ -44,6 +44,8 @@ describe("protected routes", () => {
     const res = await fetch(`${baseUrl}/api/sessions/active`);
 
     expect(res.status).toBe(401);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    await expect(res.json()).resolves.toEqual({ message: "Unauthorized" });
   });
 
   it("returns 401 JSON on the assistant endpoint for a malformed token", async () => {
@@ -57,5 +59,7 @@ describe("protected routes", () => {
     });
 
     expect(res.status).toBe(401);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    await expect(res.json()).resolves.toEqual({ message: "Unauthorized" });
   });
 });

@@ -25,6 +25,10 @@ const sessionSchema = new Schema(
       type: Date,
       default: null,
     },
+    revision: {
+      type: Number,
+      default: 0,
+    },
     status: {
       type: String,
       enum: ["active", "completed"],

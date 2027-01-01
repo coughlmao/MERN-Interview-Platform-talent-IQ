@@ -1,22 +1,25 @@
 import type { Request, Response } from "express";
-import axios, { AxiosResponse } from "axios";
+import axios, { type AxiosResponse } from "axios";
 import crypto from "crypto";
-import { IncomingMessage } from "http";
+import type { IncomingMessage } from "http";
 
+import AppError from "../errors/AppError.js";
 import ENV from "../lib/env.js";
 import logger from "../lib/logger.js";
 import { assistantAskSchema, parseBody } from "../lib/validation.js";
 
+const MAX_STREAM_BYTES = 1_000_000;
+
 const flushResponse = (res: Response) => (res as Response & { flush?: () => void }).flush?.();
 
-const writeSseEvent = (res: Response, payload: string) => {
+const formatSseEvent = (payload: string): string => {
   const normalizedPayload = payload
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((line) => `data: ${line}`)
     .join("\n");
 
-  res.write(`${normalizedPayload}\n\n`);
+  return `${normalizedPayload}\n\n`;
 };
 
 const looksLikeSseChunk = (chunkText: string) =>
@@ -76,12 +79,85 @@ export async function handleAssistantAsk(req: Request, res: Response): Promise<v
       },
     });
 
-    logger.info({ path: req.originalUrl }, "Connected to AI stream");
+    const upstream = pythonResponse.data;
+
+    if (res.writableEnded || res.destroyed) {
+      upstream.destroy();
+      return;
+    }
 
     let upstreamLooksLikeSse = false;
     let upstreamBuffer = "";
+    let upstreamEnded = false;
+    let forwardedBytes = 0;
+    let paused = false;
+    let clientDisconnected = false;
+    const queue: string[] = [];
 
-    pythonResponse.data.on("data", (chunk) => {
+    const pump = () => {
+      if (paused || clientDisconnected) return;
+
+      while (queue.length > 0) {
+        if (!res.write(queue.shift()!)) {
+          paused = true;
+          upstream.pause();
+          return;
+        }
+
+        flushResponse(res);
+      }
+
+      if (upstreamEnded) {
+        res.end();
+      }
+    };
+
+    const enqueue = (payload: string) => {
+      forwardedBytes += Buffer.byteLength(payload);
+
+      if (forwardedBytes > MAX_STREAM_BYTES) {
+        queue.push(formatSseEvent("AI assistant response too large."));
+        pump();
+        res.end();
+        upstream.destroy();
+        return;
+      }
+
+      queue.push(formatSseEvent(payload));
+      pump();
+    };
+
+    const processFrame = (frame: string) => {
+      const payloadLines = frame
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.replace(/^data:\s*/, ""));
+
+      if (payloadLines.length > 0) {
+        enqueue(payloadLines.join("\n"));
+      }
+    };
+
+    res.on("drain", () => {
+      if (paused) {
+        paused = false;
+        upstream.resume();
+      }
+
+      pump();
+    });
+
+    res.on("close", () => {
+      clientDisconnected = true;
+
+      if (!res.writableEnded) {
+        upstream.destroy();
+      }
+    });
+
+    upstream.on("data", (chunk) => {
+      if (clientDisconnected) return;
+
       const chunkText = chunk.toString("utf8");
 
       if (!upstreamLooksLikeSse && looksLikeSseChunk(chunkText)) {
@@ -89,8 +165,7 @@ export async function handleAssistantAsk(req: Request, res: Response): Promise<v
       }
 
       if (!upstreamLooksLikeSse) {
-        writeSseEvent(res, chunkText);
-        flushResponse(res);
+        enqueue(chunkText);
         return;
       }
 
@@ -100,48 +175,53 @@ export async function handleAssistantAsk(req: Request, res: Response): Promise<v
       upstreamBuffer = frames.pop() ?? "";
 
       for (const frame of frames) {
-        const payloadLines = frame
-          .split("\n")
-          .filter((line) => line.startsWith("data:"))
-          .map((line) => line.replace(/^data:\s*/, ""));
+        if (clientDisconnected) return;
 
-        if (payloadLines.length > 0) {
-          writeSseEvent(res, payloadLines.join("\n"));
-        }
+        processFrame(frame);
       }
-
-      flushResponse(res);
     });
 
-    pythonResponse.data.on("end", () => {
+    upstream.on("end", () => {
+      if (clientDisconnected) return;
+
+      upstreamEnded = true;
+
       if (upstreamLooksLikeSse && upstreamBuffer.trim()) {
-        const payloadLines = upstreamBuffer
-          .split("\n")
-          .filter((line) => line.startsWith("data:"))
-          .map((line) => line.replace(/^data:\s*/, ""));
-
-        if (payloadLines.length > 0) {
-          writeSseEvent(res, payloadLines.join("\n"));
-        }
+        processFrame(upstreamBuffer);
+        upstreamBuffer = "";
       }
 
-      writeSseEvent(res, "done");
-
-      logger.info({ path: req.originalUrl }, "AI stream completed");
-      res.end();
+      enqueue("done");
+      pump();
     });
 
-    pythonResponse.data.on("error", (error) => {
+    upstream.on("error", (error) => {
       logger.error({ err: error, path: req.originalUrl }, "AI stream error");
-      writeSseEvent(res, "AI assistant unavailable");
+
+      if (clientDisconnected) return;
+
+      enqueue("AI assistant unavailable");
       res.end();
     });
 
-    req.on("close", () => {
-      logger.info({ path: req.originalUrl }, "Client closed connection");
-      pythonResponse.data.destroy();
+    upstream.on("close", () => {
+      if (!res.writableEnded) {
+        res.end();
+      }
     });
   } catch (error) {
+    if (error instanceof AppError) {
+      logger.warn({ err: error, path: req.originalUrl }, "Assistant request rejected");
+
+      if (!res.headersSent) {
+        res.status(error.statusCode).json({ error: error.message });
+      } else {
+        res.end();
+      }
+
+      return;
+    }
+
     logger.error({ err: error, path: req.originalUrl }, "Assistant proxy failure");
 
     if (!res.headersSent) {
