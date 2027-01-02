@@ -6,6 +6,7 @@ import logger from "./logger.js";
 import SessionModel from "../models/Session.js";
 import UserModel from "../models/User.js";
 import { deleteStreamUser, upsertStreamUser } from "./stream.js";
+import { reconcileActiveSessionMemberships } from "../services/sessionService.js";
 
 const STALE_SESSION_MINUTES = 10;
 
@@ -102,4 +103,21 @@ const cleanupAbandonedSessions = inngest.createFunction(
   },
 );
 
-export const functions = [syncUser, deleteUserFromDB, cleanupAbandonedSessions];
+const reconcileSessionMembers = inngest.createFunction(
+  {
+    id: "reconcile-session-members",
+    triggers: [{ cron: `*/5 * * * *` }],
+  },
+  async () => {
+    const reconciled = await reconcileActiveSessionMemberships();
+    logger.info({ reconciled }, "Reconciled session stream memberships");
+    return reconciled;
+  },
+);
+
+export const functions = [
+  syncUser,
+  deleteUserFromDB,
+  cleanupAbandonedSessions,
+  reconcileSessionMembers,
+];

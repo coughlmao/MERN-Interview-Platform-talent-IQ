@@ -287,11 +287,13 @@ host or a participant may access it; others get `403`.
 POST /api/sessions/:id/join
 ```
 
-Join a session. The join is atomic: it claims an active session with no
-participant, and the host cannot join their own session as participant.
+Join a session. The join claims an active session with no
+participant in MongoDB, then adds the participant to the Stream chat channel
+and call membership. The host cannot join their own session as participant.
 
-Response `200`: `{ "session": ... }`. If Stream resource creation fails, the
-participant claim is rolled back.
+Response `200`: `{ "session": ... }`. If Stream membership fails, the
+participant claim is rolled back and any partial Stream additions are removed;
+the reconciliation job also repairs drift.
 
 Errors: `400` for host/completed sessions, `404` if missing, `409` if full.
 
@@ -311,22 +313,36 @@ POST /api/sessions/:id/leave
 ```
 
 Leave a session as a participant. The host cannot leave; use End Session
-instead.
+instead. Stream chat and call membership are removed first, then the MongoDB
+participant claim is cleared.
 
 Response `200`: `{ "session": ..., "message": "Left session successfully" }`.
 `403` for the host or a non-participant, and `409` if the session changed
-concurrently. If Stream removal fails, the database claim is restored and the
-endpoint returns `502` so the client can retry.
+concurrently. If Stream removal fails, MongoDB is unchanged and the endpoint
+returns `502` so the client can retry. If the claim update fails after Stream
+removal, membership is restored when the participant is still recorded; the
+reconciliation job repairs any remaining drift.
 
 ```
 POST /api/sessions/:id/end
 ```
 
-End a session. Host only; deletes the Stream call/chat and marks the session
-completed.
+End a session. Host only; marks the session completed and deletes the Stream
+call/chat. Deletion failures are logged rather than failing the request.
 
 Response `200`: `{ "session": ..., "message": "Session ended successfully" }`.
 `400` if already completed, `403` for non-hosts.
+
+### Stream membership reconciliation
+
+MongoDB is the source of truth for session membership. For every active
+session, the expected Stream members are the host and the participant (when
+assigned). A scheduled Inngest function (`reconcile-session-members`, every
+five minutes) compares that state with the Stream chat channel and video call
+membership and adds missing members or removes extras. Joins claim the database
+before adding Stream membership, and leaves remove Stream membership before
+clearing the database claim, so a user is never present in Stream without a
+MongoDB participant record.
 
 ---
 
