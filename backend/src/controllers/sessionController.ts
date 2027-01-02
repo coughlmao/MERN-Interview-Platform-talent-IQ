@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 
 import * as sessionService from "../services/sessionService.js";
-import { createSessionSchema, parseBody } from "../lib/validation.js";
+import { createSessionSchema, parseBody, parseParams, sessionIdSchema } from "../lib/validation.js";
 import { getAuthenticatedUser } from "../utils/getAuthenticatedUser.js";
 
 export async function createSession(req: Request, res: Response): Promise<void> {
@@ -29,30 +29,35 @@ export async function getMyRecentSessions(req: Request, res: Response): Promise<
 
 export async function getSessionById(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
-  const session = await sessionService.getSessionById(user, req.params.id as string);
+  const { id } = parseParams(sessionIdSchema, req.params);
+  const session = await sessionService.getSessionById(user, id);
   res.status(200).json({ session });
 }
 
 export async function joinSession(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
-  const session = await sessionService.joinSession(user, req.params.id as string);
+  const { id } = parseParams(sessionIdSchema, req.params);
+  const session = await sessionService.joinSession(user, id);
   res.status(200).json({ session });
 }
 
 export async function heartbeatSession(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
-  await sessionService.heartbeatSession(user, req.params.id as string);
+  const { id } = parseParams(sessionIdSchema, req.params);
+  await sessionService.heartbeatSession(user, id);
   res.status(204).send();
 }
 
 export async function leaveSession(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
-  const session = await sessionService.leaveSession(user, req.params.id as string);
+  const { id } = parseParams(sessionIdSchema, req.params);
+  const session = await sessionService.leaveSession(user, id);
   res.status(200).json({ session, message: "Left session successfully" });
 }
 
 export async function endSession(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
-  const session = await sessionService.endSession(user, req.params.id as string);
+  const { id } = parseParams(sessionIdSchema, req.params);
+  const session = await sessionService.endSession(user, id);
   res.status(200).json({ session, message: "Session ended successfully" });
 }
