@@ -6,7 +6,7 @@ All pull requests must be reviewed by automated tooling before merging to `main`
 
 ### Sourcery
 
-Sourcery reviews pull requests in this repository. After opening or pushing to a pull request, wait for the `Sourcery review` check to finish, read its summary, and follow the `<agent_instructions>` in it. If no `Sourcery review` check appears within 5 minutes, carry on without it.
+Sourcery reviews pull requests in this repository. After opening or pushing to a pull request, wait for the `Sourcery review` check to finish, read its summary, and follow the `<agent_instructions>` in it. Do not skip it just because it is pending; only carry on without it if the review is blocked or unavailable (for example, the check never starts or the integration is disabled), and report that.
 
 ### CodeQL
 
