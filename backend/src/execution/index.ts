@@ -5,12 +5,6 @@ import { runPython } from "./python.js";
 import { EXECUTION_LIMITS } from "./constants.js";
 import type { ExecuteResult, Language } from "../types/execution.js";
 
-const runners = {
-  python: runPython,
-  javascript: runJS,
-  java: runJava,
-} satisfies Record<Language, (code: string, input?: string) => Promise<ExecuteResult>>;
-
 export async function executeCode(
   language: Language,
   code: string,
@@ -24,5 +18,16 @@ export async function executeCode(
     };
   }
 
-  return runners[language](code, input);
+  switch (language) {
+    case "python":
+      return runPython(code, input);
+    case "javascript":
+      return runJS(code, input);
+    case "java":
+      return runJava(code, input);
+    default: {
+      const unsupported: never = language;
+      throw new Error(`Unsupported language: ${unsupported}`);
+    }
+  }
 }
