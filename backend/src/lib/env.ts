@@ -32,9 +32,7 @@ for (const key of required) {
 }
 
 if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "production") {
-  throw new Error(
-    `Invalid NODE_ENV: ${process.env.NODE_ENV}. Must be "development" or "production".`,
-  );
+  throw new Error('Invalid NODE_ENV. Must be "development" or "production".');
 }
 
 const pythonServiceUrl = process.env.PYTHON_SERVICE_URL;

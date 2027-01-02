@@ -19,6 +19,17 @@ export const assistantAskSchema = z
   })
   .passthrough();
 
+export const sessionIdSchema = z.object({
+  id: z.string().regex(/^[a-fA-F0-9]{24}$/, "Invalid session id"),
+});
+
+export function parseParams<T extends z.ZodTypeAny>(schema: T, params: unknown): z.infer<T> {
+  const result = schema.safeParse(params);
+  if (!result.success) {
+    throw new AppError(400, result.error.issues[0]?.message ?? "Invalid request params");
+  }
+  return result.data;
+}
 export function parseBody<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body);
   if (!result.success) {
