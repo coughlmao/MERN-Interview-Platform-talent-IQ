@@ -14,12 +14,7 @@ export async function runJS(code: string, input = ""): Promise<ExecuteResult> {
 
     fs.writeFileSync(file, code);
 
-    const result = await runProcess(
-      "node",
-      [file],
-      input,
-      EXECUTION_LIMITS.TIMEOUTS.RUN,
-    );
+    const result = await runProcess("node", [file], input, EXECUTION_LIMITS.TIMEOUTS.RUN);
 
     return {
       stdout: result.stdout,

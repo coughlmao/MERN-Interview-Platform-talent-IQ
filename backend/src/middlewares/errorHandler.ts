@@ -1,7 +1,12 @@
-import type { ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler, RequestHandler } from "express";
+import mongoose from "mongoose";
 
 import logger from "../lib/logger.js";
 import AppError from "../errors/AppError.js";
+
+const notFound: RequestHandler = (req, res) => {
+  res.status(404).json({ message: "Route not found" });
+};
 
 const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof AppError) {
@@ -16,6 +21,27 @@ const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     );
 
     return res.status(err.statusCode).json({
+      message: err.message,
+    });
+  }
+
+  if (err instanceof mongoose.Error.CastError) {
+    logger.warn(
+      {
+        method: req.method,
+        path: req.originalUrl,
+        value: err.value,
+      },
+      "Invalid cast",
+    );
+
+    return res.status(400).json({
+      message: "Invalid identifier format",
+    });
+  }
+
+  if (err instanceof mongoose.Error.ValidationError) {
+    return res.status(400).json({
       message: err.message,
     });
   }
@@ -35,3 +61,4 @@ const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
 };
 
 export default errorHandler;
+export { notFound };

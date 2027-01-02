@@ -14,7 +14,9 @@ Built with React, Node.js, Express, MongoDB, TypeScript, Clerk, Stream Video/Cha
 - Real-time video calling using Stream Video
 - Real-time chat using Stream Chat
 - Monaco Editor with syntax highlighting
-- Execute Python and JavaScript code inside isolated temporary workspaces
+- Execute Python and JavaScript code in per-request temporary workspaces (Java when a JDK is available)
+- AI coding assistant with streaming chat responses
+- Automatic cleanup of abandoned participants via heartbeat and a scheduled job
 - Active and recent interview sessions
 - Session lifecycle management
 - Responsive UI built with Tailwind CSS & DaisyUI
@@ -54,11 +56,11 @@ A custom execution service supporting:
 
 - Python
 - JavaScript
-- Java ⚠️ (architecture implemented; disabled in the hosted deployment because the standard Render Node runtime does not include a JDK)
+- Java (requires a JDK; the hosted Render deployment does not include one, so Java requests fail with a clear "command not installed" error there)
 
 Each execution:
 
-- creates an isolated temporary workspace
+- creates a temporary workspace per execution and runs each submission in its own process (no container-level isolation)
 - runs inside its own process
 - supports stdin input
 - enforces configurable execution timeouts
@@ -153,8 +155,9 @@ INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
 
 PYTHON_SERVICE_URL=http://localhost:8000
-AI_SECRET_KEY=
-```
+AI_SECRET_KEY=</code></pre>
+
+Both assistant variables are optional. Leave them unset to disable the AI assistant; `POST /api/assist/ask` then returns `503`.
 
 ---
 
@@ -163,8 +166,10 @@ AI_SECRET_KEY=
 Create:
 
 ```
+
 frontend/.env
-```
+
+````
 
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
@@ -172,7 +177,7 @@ VITE_API_BASE_URL=http://localhost:3000/api
 VITE_CLERK_PUBLISHABLE_KEY=
 
 VITE_STREAM_API_KEY=
-```
+````
 
 Safe templates are available at `backend/.env.example` and `frontend/.env.example`.
 Copy them to `.env` files and keep the populated files out of version control.
@@ -195,13 +200,41 @@ npm run dev --workspace frontend
 
 ## Available API Endpoints
 
+All routes are under `/api`. Application routes require a Clerk session (session cookie or
+`Authorization: Bearer <jwt>`); `/api/inngest` is the exception, mounted directly on Inngest's
+handler and verified with Inngest's signed-request mechanism rather than Clerk. Unauthenticated
+requests to Clerk-protected `/api/*` return `401` with `{"message":"Unauthorized"}`; browser
+navigations redirect to `/sign-in`.
+
+### Common responses
+
+| Status          | Body                          | When                                                                                           |
+| --------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| 200 / 201 / 204 | JSON (204 is empty)           | Success                                                                                        |
+| 400             | `{"message": string}`         | Invalid id format, Zod validation failure, or invalid state (e.g. joining a completed session) |
+| 401             | `{"message": "Unauthorized"}` | Missing or invalid Clerk session                                                               |
+| 403             | `{"message": string}`         | Not the host/participant, or a non-host trying to end a session                                |
+| 404             | `{"message": string}`         | Session not found                                                                              |
+| 409             | `{"message": string}`         | Joining a full session, or the session changed concurrently                                    |
+| 502             | `{"error": string}`           | Stream cleanup failed while leaving; the session claim was restored                            |
+| 429             | `{"error": string}`           | Rate limit (10/min execute, 20/min assistant)                                                  |
+
+Validation schemas are Zod schemas in `backend/src/lib/validation.ts`. The
+assistant schema is passthrough, so extra provider fields are allowed.
+
 ### Chat
 
 ```
 GET /api/chats/token
 ```
 
-Returns a Stream authentication token.
+Returns a Stream Chat token for the current user.
+
+Response `200`:
+
+```json
+{ "token": "string", "userId": "clerkId", "userName": "name", "image": "url" }
+```
 
 ---
 
@@ -213,11 +246,24 @@ POST /api/sessions
 
 Create a session.
 
+Body:
+
+```json
+{ "problemTitle": "Two Sum", "difficulty": "easy" }
+```
+
+Response `201`: `{ "session": ... }`. Creates the Stream call/chat and rolls
+back the database record if resource creation fails.
+
 ```
 GET /api/sessions/active
 ```
 
 Fetch active sessions.
+
+Response `200`: `{ "sessions": [...] }` — up to 20 most recently created active
+sessions, with host/participant name, profile image, and Clerk ID for
+membership checks (email is not included).
 
 ```
 GET /api/sessions/my-recent
@@ -225,23 +271,62 @@ GET /api/sessions/my-recent
 
 Fetch recently completed sessions.
 
+Response `200`: `{ "sessions": [...] }` — up to 20 most recent completed
+sessions where the caller is host or participant.
+
 ```
 GET /api/sessions/:id
 ```
 
 Fetch session details.
 
+Response `200`: `{ "session": ... }` with populated host/participant. Only the
+host or a participant may access it; others get `403`.
+
 ```
 POST /api/sessions/:id/join
 ```
 
-Join a session.
+Join a session. The join is atomic: it claims an active session with no
+participant, and the host cannot join their own session as participant.
+
+Response `200`: `{ "session": ... }`. If Stream resource creation fails, the
+participant claim is rolled back.
+
+Errors: `400` for host/completed sessions, `404` if missing, `409` if full.
+
+```
+POST /api/sessions/:id/heartbeat
+```
+
+Notify the server that the participant is still active, so the session is not
+cleaned up as abandoned. Refreshes `participantLastActiveAt` for participants;
+the frontend calls it immediately and every 30 seconds. Participants inactive
+for 10 minutes are cleared by the Inngest job.
+
+Response `204` (no content). `404` if the session does not exist.
+
+```
+POST /api/sessions/:id/leave
+```
+
+Leave a session as a participant. The host cannot leave; use End Session
+instead.
+
+Response `200`: `{ "session": ..., "message": "Left session successfully" }`.
+`403` for the host or a non-participant, and `409` if the session changed
+concurrently. If Stream removal fails, the database claim is restored and the
+endpoint returns `502` so the client can retry.
 
 ```
 POST /api/sessions/:id/end
 ```
 
-End a session.
+End a session. Host only; deletes the Stream call/chat and marks the session
+completed.
+
+Response `200`: `{ "session": ..., "message": "Session ended successfully" }`.
+`400` if already completed, `403` for non-hosts.
 
 ---
 
@@ -253,10 +338,68 @@ POST /api/execute
 
 Execute code.
 
+Body:
+
+```json
+{ "language": "python", "code": "print('hello')", "input": "" }
+```
+
 Supported languages:
 
 - Python
 - JavaScript
+- Java (requires a JDK)
+
+Response `200`: `{ "success": boolean, "output": string, "error": string }`.
+Runtime/compile failures (nonzero exit, timeout, oversized output, missing JDK)
+return `200` with `success: false` and the diagnostic in `error`.
+
+Limits: 50 KB code, 1 MB output, 5s compile / 3s run, 10 requests/min per IP.
+`400` for an unknown language or empty code.
+
+---
+
+### AI Assistant
+
+```
+POST /api/assist/ask
+```
+
+Send a prompt to the AI coding assistant and receive a streaming (SSE) response.
+The request body is proxied to the Python assistant service, which must be
+reachable at `PYTHON_SERVICE_URL`. Requires authentication and is rate-limited
+(20/min).
+
+Body (extra fields are passed through):
+
+```json
+{
+  "problem_id": "string",
+  "problem_context": { "title": "string", "description": "string", "constraints": [] },
+  "execution_context": {
+    "language": "javascript",
+    "user_code": "string",
+    "compiler_output": "string"
+  },
+  "chat_history": [{ "role": "user", "content": "string" }]
+}
+```
+
+Only the `chat_history` array type is validated; message objects and other
+fields pass through unchanged. With a non-empty `chat_history`, the response is
+`text/event-stream` with `data:` chunks ending in `data: done`. The proxy signs
+upstream requests with an HMAC `X-Signature`/`X-Timestamp` that the Python
+service verifies.
+
+Without `chat_history`, the endpoint returns `200` with
+`{ "answer": "AI microservice pre-warming initiated..." }` and pings
+`/health-ping` instead of streaming.
+
+Both `PYTHON_SERVICE_URL` and `AI_SECRET_KEY` are optional: without either, the
+endpoint returns `503` with `{ "error": "AI assistant is not configured." }`
+instead of proxying. `400` when `chat_history` is present but not an array;
+`500` with `{ "error": "AI assistant unavailable" }` if upstream fails before
+streaming starts (an SSE error event is used once headers are sent).
 
 ## Deployment
 
@@ -294,6 +437,9 @@ VITE_API_BASE_URL=
 
 INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
+
+PYTHON_SERVICE_URL=
+AI_SECRET_KEY=
 ```
 
 ## Code Execution Notes
@@ -305,7 +451,7 @@ Current deployment supports:
 - JavaScript
 - Python
 
-Although the architecture is extensible, Java execution requires a Java Development Kit (JDK), which is not available on Render's standard Node.js runtime. Additional languages can be enabled in environments where the required compilers or interpreters are installed.
+Although the architecture is extensible, Java execution requires a Java Development Kit (JDK), which is not available on Render's standard Node.js runtime; Java requests there return a "command not installed" error instead of running. Additional languages can be enabled in environments where the required compilers or interpreters are installed.
 
 ## Development Practices
 
@@ -317,6 +463,8 @@ The backend uses:
 - Custom error handling
 - Typed Express request extensions
 - Environment variable validation
+- Schema validation (Zod)
+- Tests (Vitest)
 - Modular execution service architecture
 
 ## Future Improvements

@@ -21,9 +21,7 @@ export interface StreamUserData {
   image?: string;
 }
 
-export async function upsertStreamUser(
-  userData: StreamUserData,
-): Promise<void> {
+export async function upsertStreamUser(userData: StreamUserData): Promise<void> {
   await chatClient.upsertUser(userData);
 
   logger.info(
