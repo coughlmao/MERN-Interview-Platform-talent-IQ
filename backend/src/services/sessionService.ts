@@ -6,6 +6,7 @@ import {
   deleteSessionResources,
   joinSessionResources,
   leaveSessionResources,
+  syncSessionMembership,
 } from "../lib/sessionStream.js";
 import { generateCallId } from "../lib/generateCallId.js";
 import logger from "../lib/logger.js";
@@ -152,14 +153,10 @@ export async function joinSession(user: RequestUser, id: string) {
       },
     );
 
-    try {
-      await leaveSessionResources(session.callId, user.clerkId);
-    } catch (removeError) {
-      logger.error(
-        { err: removeError, sessionId: session._id, clerkId: user.clerkId },
-        "Failed to remove chat member during join rollback",
-      );
-    }
+    logger.error(
+      { err: error, sessionId: session._id, clerkId: user.clerkId },
+      "Failed to add stream membership during join; session claim rolled back",
+    );
 
     throw error;
   }
@@ -197,6 +194,17 @@ export async function leaveSession(user: RequestUser, id: string) {
     throw new AppError(403, "You are not a participant in this session");
   }
 
+  try {
+    await leaveSessionResources(session.callId, user.clerkId);
+  } catch (error) {
+    logger.error(
+      { err: error, sessionId: id, clerkId: user.clerkId },
+      "Failed to remove stream membership during leave",
+    );
+
+    throw new AppError(502, "Failed to leave session. Please try again.");
+  }
+
   const updated = await SessionModel.findOneAndUpdate(
     {
       _id: id,
@@ -215,36 +223,24 @@ export async function leaveSession(user: RequestUser, id: string) {
   );
 
   if (!updated) {
-    throw new AppError(409, "Session state changed, please try again");
-  }
+    const current = await SessionModel.findById(id);
 
-  try {
-    await leaveSessionResources(session.callId, user.clerkId);
-  } catch (error) {
-    const restored = await SessionModel.updateOne(
-      {
-        _id: id,
-        status: "active",
-        participant: null,
-        revision: updated.revision,
-      },
-      {
-        $set: {
-          participant: user._id,
-          participantLastActiveAt: new Date(),
-        },
-        $inc: { revision: 1 },
-      },
-    );
-
-    if (restored.modifiedCount === 0) {
-      logger.error(
-        { err: error, sessionId: id, clerkId: user.clerkId },
-        "Failed to restore session participant after leave failure",
-      );
+    if (
+      current &&
+      current.status === "active" &&
+      current.participant?.toString() === user._id.toString()
+    ) {
+      try {
+        await joinSessionResources(session.callId, user.clerkId);
+      } catch (reAddError) {
+        logger.error(
+          { err: reAddError, sessionId: id, clerkId: user.clerkId },
+          "Failed to restore stream membership after leave state change",
+        );
+      }
     }
 
-    throw new AppError(502, "Failed to leave session. Please try again.");
+    throw new AppError(409, "Session state changed, please try again");
   }
 
   return updated;
@@ -282,7 +278,43 @@ export async function endSession(user: RequestUser, id: string) {
     throw new AppError(409, "Session state changed, please try again");
   }
 
-  await deleteSessionResources(session.callId);
+  try {
+    await deleteSessionResources(session.callId);
+  } catch (error) {
+    logger.error(
+      { err: error, sessionId: id, callId: session.callId },
+      "Failed to delete session resources during end; reconciliation may retry cleanup",
+    );
+  }
 
   return updated;
+}
+
+export async function reconcileActiveSessionMemberships(limit = 100): Promise<number> {
+  const sessions = await SessionModel.find({ status: "active" })
+    .populate("host", "clerkId")
+    .populate("participant", "clerkId")
+    .limit(limit);
+
+  let reconciled = 0;
+
+  for (const session of sessions) {
+    const host = session.host as unknown as { clerkId: string };
+    const participant = session.participant as unknown as { clerkId: string } | null;
+    const expected = [host.clerkId, participant?.clerkId].filter((clerkId): clerkId is string =>
+      Boolean(clerkId),
+    );
+
+    try {
+      await syncSessionMembership(session.callId, expected);
+      reconciled++;
+    } catch (error) {
+      logger.error(
+        { err: error, sessionId: session._id, callId: session.callId },
+        "Failed to reconcile session stream membership",
+      );
+    }
+  }
+
+  return reconciled;
 }
